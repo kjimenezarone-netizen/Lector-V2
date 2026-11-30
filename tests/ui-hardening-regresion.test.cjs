@@ -1,0 +1,14 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..');
+const file = name => fs.readFileSync(path.join(root, name), 'utf8');
+const filters = require('../tr-filters.js');
+assert.equal(filters.text(null), '');
+assert.equal(filters.text('  Ñandú  '), 'NANDU');
+assert.ok(file('tr-filters.js').includes('label.textContent = description'));
+assert.ok(!file('tr-filters.js').includes('li.innerHTML=`<span'));
+assert.ok(file('ruc.js').includes("Processing.cancel('RUC')"));
+assert.ok(file('tr-analysis.js').includes('Utils.escapeHTML(value ??'));
+assert.ok(!file('index.html').includes('id="tr-column-options"'));
+console.log('OK: seguridad de filtros, cancelación RUC, campos TR6 y UI sin ocultar columnas.');

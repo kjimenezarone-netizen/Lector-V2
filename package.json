@@ -1,0 +1,33 @@
+{
+  "name": "lector-tr5-tr6-ruc",
+  "version": "3.3.2",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "start": "node scripts/serve.cjs",
+    "test": "node --test tests/*.test.cjs apps-script/backend.test.cjs",
+    "test:browser": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/open-sans": "5.3.0",
+    "chart.js": "4.6.1",
+    "exceljs": "4.4.0",
+    "html2pdf.js": "0.14.0",
+    "jszip": "3.10.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "browserify": "17.0.1",
+    "esbuild": "0.27.3",
+    "tailwindcss": "3.4.19",
+    "terser": "5.46.0"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "11.1.1"
+    }
+  }
+}

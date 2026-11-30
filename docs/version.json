@@ -1,0 +1,38 @@
+{
+  "version": "3.3.2",
+  "revision": "v3.3.2",
+  "assets": "58a7ee38a2a38977",
+  "sha256": {
+    "report-schema.js": "ff9afda178c0fa1e675b919b9bf61db1697562e807cb92bc64377157e33a0a6b",
+    "file-parser.js": "f887275f63893dbf42a4f7a3bcc14318785643f6511a9068aa730517153d1ba8",
+    "processing-engine.js": "08b651f810d04f4892be21e4b19e89c673e0851df85c25666a8db35eccef5931",
+    "processing-client.js": "2b648dd514faf6d55054df8b45643d22722946e44765a0a40e5a3ad30c54f1d6",
+    "processing-worker.js": "17834e12d26944e2cc04eb09ae32b05c2e23c7357d36936e13c53a8db3c8307e",
+    "tr-analysis.js": "4203bb3b6f69f62eb2a04b334ffd114f2c9a2657d761a673fc0bb2925dbaa148",
+    "tr-filters.js": "63fd598ed7d0b3691077119970bed498f2daac2fb73c932bba7e219d2fdd9c9f",
+    "tr-export.js": "2ddfc3799084983add43c10661f4993dd089de831aff7f65378aa7b8f83fd726",
+    "export-file.js": "d59fe609dd68e4b4b768cf859ce8da7d59a3268b8ce36edcb04ff204aa8449ea",
+    "export-worker.js": "da69c21a76c44b872d2c3b04004a5368dc23a84c9ded20ea968e0f89951684d6",
+    "workbook.js": "92ac1596e02bb136da43c83106a6996262c2aee92162153bfb7b93389ab0eaa0",
+    "script.js": "337f61413c4d17970df25e9fe2e46fa15df03d651bd90a8e7be92baec4a87bc2",
+    "ruc.js": "54265cf867f165b3f9eb72df0881e7e187ba9a855291a9a241b9911ed470b07c",
+    "sheets-api.js": "0232ac606a93c5782273e0e637ef621cc54112ad4b4a19024fb4349461bdfe5f",
+    "diagnostics.js": "b443506f215ecad31cbdac3423d39ebc2cf63c62de7705e453e484361e625640",
+    "style.css": "cd2994c3ae935c0ed2db4e9c9ebaaf3410743e691ee66c1be2dd4955d2232371",
+    "jszip.min.js": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
+    "chart.umd.min.js": "87364cc2b2a76a6684929e7d6b80b18a897794db38400caff1fcf1791c6925d2",
+    "html2pdf.bundle.min.js": "9563c45f032179c73454293a649929e60fc24c05a326e8ab2811cfa8f25c3607",
+    "open-sans-latin.woff2": "d8e4fe0452aa2076429a9bb5d8757d00a994dd95986cf950e9a1a371b9a072a0",
+    "tailwind.css": "2ce3b256da331b08be549676ea49dd0a49ab54bc69166aa7a88a84e0d19b1051",
+    "exceljs.min.js": "5d615dd5e46f716f5b0f5c341b9e383093f771f96e043d5d600c3d6c7d82c257",
+    "config.js": "09fa46c5d003147b577248e55414c3c98784726cd8d5d3abd7d95d745bdc0b46"
+  },
+  "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'",
+  "libraries": {
+    "@fontsource-variable/open-sans": "5.3.0",
+    "chart.js": "4.6.1",
+    "exceljs": "4.4.0",
+    "html2pdf.js": "0.14.0",
+    "jszip": "3.10.1"
+  }
+}
