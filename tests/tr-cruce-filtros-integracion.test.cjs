@@ -40,15 +40,40 @@ test('Filtros del cruce: apellido sin tildes, tipo, ocupación y campo original 
   assert.equal(filters.matchesWorker(maria,{query:'GARCIA',field:'raw:TR5:3'}),false,'No se debe cruzar una columna distinta');
 });
 
+
 test('Valores de los selectores: tipos y ocupaciones reales, sin listas codificadas', () => {
   const docs = filters.documentTypes(analysis);
-  assert.deepEqual(docs,['01','04']);
-  assert.deepEqual(filters.occupations(analysis),['Auxiliar','Operario','Supervisora','Técnica']);
-  const fields = filters.searchableFields(analysis);
-  assert.ok(fields.some(x=>x.value==='raw:TR5:5' && x.label.includes('Ocupación')));
-  assert.ok(fields.some(x=>x.value==='raw:TR6:5' && x.label.includes('Cargo')));
-  assert.equal(filters.occupations(tr.build([parser.parse('TR5: reporte\nTipo|Número|Apellido paterno|Nombres\n01|1|A|B','sin-ocupacion')])).length,0);
+
+  assert.deepEqual(docs, ['01', '04']);
+
+  assert.deepEqual(
+    filters.occupations(analysis),
+    ['Auxiliar', 'Operario', 'Supervisora', 'Técnica']
+  );
+
+  assert.ok(
+    filters.occupationColumns(tr5)
+      .some(column => column.index === 5)
+  );
+
+  assert.ok(
+    filters.occupationColumns(tr6)
+      .some(column => column.index === 5)
+  );
+
+  const withoutOccupation = tr.build([
+    parser.parse(
+      'TR5: reporte\nTipo|Número|Apellido paterno|Nombres\n01|1|A|B',
+      'sin-ocupacion'
+    )
+  ]);
+
+  assert.equal(
+    filters.occupations(withoutOccupation).length,
+    0
+  );
 });
+
 
 test('Excel del cruce filtrado conserva todas las filas y columnas originales del trabajador', () => {
   const originals = [tr5,tr6].map(d=>d.records.map(r=>r.rawLine));
@@ -76,18 +101,33 @@ test('Filtros de interfaz ubicados dentro del cruce, sin duplicarse en originale
   const crossStart = html.indexOf('<!-- PASO 3: Trabajadores -->');
   const exportStart = html.indexOf('<!-- PASO 4: Centro de exportación -->');
   assert.ok(originalStart>=0 && crossStart>originalStart && exportStart>crossStart);
-  for (const id of ['tr-worker-field','tr-worker-type','tr-worker-occupation','tr-person-search','tr-export-current-filter','tr-cross-filter-clear']) {
+  for (const id of ['tr-worker-type','tr-worker-occupation','tr-person-search','tr-export-current-filter','tr-cross-filter-clear']) {
     const mark=`id="${id}"`;
     assert.equal(html.split(mark).length-1,1,`${id} debe aparecer una vez`);
     assert.ok(html.indexOf(mark)>crossStart && html.indexOf(mark)<exportStart, `${id} debe estar en Cruce Inspectivo`);
   }
-  for (const legacy of ['filter_tipo','filter_ocupacion','filter_columna']) {
-    assert.equal(html.includes(`id="${legacy}"`),false, `${legacy} no debe mantenerse como filtro de registros originales`);
+  for (const legacy of ['filter_tipo','filter_ocupacion','filter_columna','tr-worker-field']) {
+    assert.equal(html.includes(`id="${legacy}"`),false, `${legacy} no debe mantenerse en la interfaz actual`);
   }
   assert.ok(html.includes('id="tr-scope-filtered"'));
   const js = fs.readFileSync(path.join(__dirname,'../tr-export.js'),'utf8');
   assert.ok(js.includes("hasWorkerOccupation") && js.includes("hasWorkerType"));
-  assert.ok(js.includes('TRAnalysis.describeExport('));
+  assert.ok(
+      js.includes('TRAnalysis.scope('),
+      'La exportación debe respetar el alcance seleccionado'
+  );
+
+  assert.ok(
+      js.includes('const snapshot = this.snapshotForScope();'),
+      'Cada descarga debe generar una instantánea actualizada'
+  );
+
+  assert.ok(
+      js.includes("ExportFile.run('TR'") ||
+      /ExportFile\.run\(\s*'TR'/.test(js),
+      'La exportación debe utilizar el motor de Excel'
+  );
+
 });
 
 test('Muestras sintéticas: filtro combinado por apellido, DNI y oficio conserva la multiplicidad', () => {
@@ -108,4 +148,60 @@ test('Muestras sintéticas: filtro combinado por apellido, DNI y oficio conserva
   assert.equal(pages.find(s=>s.name==='TR6 Original').rows.length,2);
   assert.equal(real5.records.length,6);
   assert.equal(real6.records.length,4);
+});
+
+test('Búsqueda general del cruce combina nombres, documentos, ocupaciones y campos originales', () => {
+
+  // Búsqueda por apellido sin tildes.
+  assert.deepEqual(
+    select({ query: 'garcia' }),
+    [maria]
+  );
+
+  // Búsqueda por nombre y ocupación.
+  assert.deepEqual(
+    select({
+      query: 'MARIA',
+      documentType: '01',
+      occupation: 'SUPERVISORA'
+    }),
+    [maria]
+  );
+
+  // Búsqueda por documento con ceros iniciales.
+  assert.deepEqual(
+    select({ query: '000999' }),
+    [pedro]
+  );
+
+  // Búsqueda en una columna original adicional.
+  assert.deepEqual(
+    select({ query: 'sede sur' }),
+    [maria]
+  );
+
+  // Búsqueda combinada sin resultados.
+  assert.deepEqual(
+    select({
+      query: 'GARCIA',
+      documentType: '04'
+    }),
+    []
+  );
+
+  // Búsqueda en información procedente de TR6.
+  assert.deepEqual(
+    select({ query: 'SNP' }),
+    [maria]
+  );
+
+  // Sin filtros se conservan todos los trabajadores.
+  assert.deepEqual(
+    select({}),
+    analysis.people
+  );
+
+  assert.equal(analysis.people.length, 3);
+  assert.equal(tr5.records.length, 4);
+  assert.equal(tr6.records.length, 2);
 });

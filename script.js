@@ -7,7 +7,6 @@ const AppState = {
     sessionTimer: null,
     trGeneration: 0,
     globalRows: [],
-    sourceDataset: null,
     trDatasets: [],
     trBusy: false,
     globalCols: [],
@@ -209,20 +208,24 @@ const UI = {
         AppState.currentFilteredRows = [];
         AppState.currentPage = 1;
         AppState.trDatasets = [];
-        AppState.sourceDataset = null;
         TRView.reset();
-        TRExport.invalidate();
         document.getElementById('preview_section').classList.add('hidden');
         document.getElementById('company_list').replaceChildren();
         document.getElementById('company_container').classList.add('hidden');
         document.getElementById('file_metrics_container').classList.add('hidden');
         document.getElementById('tr-source-select').replaceChildren();
-        // Eliminar también los nodos de tablas y previsualizaciones ocultas.
-        ['tr-person-body', 'tr-person-detail', 'tr-export-sheets', 'tr-export-sample',
-            'tr-export-summary', 'tr-export-dataset-info', 'table_body', 'table_head',
-            'tr-person-summary', 'tr-selection-count'].forEach(id => {
-                document.getElementById(id)?.replaceChildren();
-            });
+        // Limpiar las tablas, fichas y datos de la consulta anterior.
+        [
+            'tr-person-body',
+            'tr-person-detail',
+            'tr-export-dataset-info',
+            'table_body',
+            'table_head',
+            'tr-person-summary',
+            'tr-selection-count'
+        ].forEach(id => {
+            document.getElementById(id)?.replaceChildren();
+        });
         document.getElementById('search_box').value = '';
         if (window.chartFileTipo) { window.chartFileTipo.destroy(); window.chartFileTipo = null; }
         if (window.chartFileOcup) { window.chartFileOcup.destroy(); window.chartFileOcup = null; }
@@ -286,7 +289,7 @@ const UI = {
 
         companyContainer.classList.remove('hidden');
     },
-    drawTable(rows, cols) {
+    drawTable(rows) {
         AppState.currentFilteredRows = rows;
         AppState.currentPage = 1;
         this.renderCurrentPage();
@@ -314,19 +317,29 @@ const UI = {
         }
     },
 
-    renderFileMetricsAndFilters(rows) {
+renderFileMetricsAndFilters(dataset) {
         document.getElementById('file_metrics_container').classList.remove('hidden');
 
         const conteoTipos = Object.create(null);
         const conteoOcup = Object.create(null);
 
-        rows.forEach(r => {
-            const t = r["Tipo Doc."] || "No Reportado";
-            const o = r["Ocupación"] || "No Reportado";
+        const fields = ReportSchema.describe(dataset);
+
+        dataset.records.forEach(record => {
+            const tipo = ReportSchema.read(record, fields.type);
+            const ocupacion = ReportSchema.read(record, fields.occupation);
+
+            const t = tipo.status === 'Columna ambigua'
+                ? 'Columna ambigua'
+                : tipo.value?.trim() || 'No Reportado';
+
+            const o = ocupacion.status === 'Columna ambigua'
+                ? 'Columna ambigua'
+                : ocupacion.value?.trim() || 'No Reportado';
+
             conteoTipos[t] = (conteoTipos[t] || 0) + 1;
             conteoOcup[o] = (conteoOcup[o] || 0) + 1;
         });
-
         // --- 2. Dibujar Gráficos Minilíticos ---
         const ctxTipo = document.getElementById('chart-file-tipo');
         if (window.chartFileTipo) window.chartFileTipo.destroy();
@@ -376,7 +389,6 @@ const Core = {
         }
 
         document.getElementById('loader').style.display = 'block';
-        const processingStarted = performance.now();
         const processingOffice = AppState.intendencia;
         const request = ++AppState.trGeneration;
         AppState.trBusy = true;
@@ -404,11 +416,10 @@ const Core = {
             AppState.trDatasets = datasets;
 
             AppState.globalRows = rows;
-            AppState.sourceDataset = dataset;
             AppState.globalCols = cols;
 
-            UI.drawTable(AppState.globalRows, AppState.globalCols);
-            UI.renderFileMetricsAndFilters(AppState.globalRows);
+            UI.drawTable(AppState.globalRows);
+            UI.renderFileMetricsAndFilters(dataset);
 
             document.getElementById('preview_section').classList.remove('hidden');
             // Actualizar tarjetas de archivo con datos reales del dataset procesado
@@ -446,7 +457,12 @@ const Core = {
             const warnings = analysis.schemaIssues.map(issue => issue.message).join(' ');
             document.getElementById('tr-processing-status').textContent = 'Carga finalizada. ' + (warnings || 'Revise los resultados o seleccione nuevos TXT.');
 
-            Dashboard.registrarEnDrive('VISUALIZACIÓN', { intendencia: processingOffice, modulo: datasets.length === 2 ? 'TR5_TR6' : dataset.type, registros: datasets.reduce((n, d) => n + d.records.length, 0), archivos: files.length, bytes: files.reduce((n, f) => n + f.size, 0), duracionMs: performance.now() - processingStarted });
+            Dashboard.registrarEnDrive('VISUALIZACIÓN', {
+                intendencia: processingOffice,
+                modulo: datasets.length === 2 ? 'TR5_TR6' : dataset.type,
+                registros: datasets.reduce((n, d) => n + d.records.length, 0),
+                archivos: files.length
+            });
 
         } catch (error) {
             if (request !== AppState.trGeneration) return;
@@ -479,10 +495,12 @@ const Core = {
         if (!dataset) return;
         clearTimeout(AppState.searchDebounceTimeout);
         const { rows, cols } = FileParser.table(dataset);
-        AppState.sourceDataset = dataset; AppState.globalRows = rows; AppState.globalCols = cols;
+        AppState.globalRows = rows;
+        AppState.globalCols = cols;
         UI.renderInfoBox(ReportSchema.companyInfo(dataset));
         document.getElementById('search_box').value = '';
-        UI.drawTable(rows, cols); UI.renderFileMetricsAndFilters(rows);
+        UI.drawTable(rows);
+        UI.renderFileMetricsAndFilters(dataset);
     },
 
     runFilter() {
@@ -510,27 +528,108 @@ const Core = {
 const Dashboard = {
     async attemptLogin() {
         const button = document.getElementById('btn_login_submit');
+        const cancelButton = document.getElementById('btn_login_cancel');
+        const userInput = document.getElementById('login-user');
+        const passwordInput = document.getElementById('login-password');
+
         if (button.disabled) return;
+
+        const usuario = userInput.value.trim();
+        const password = passwordInput.value;
+
+        if (!usuario) {
+            Utils.showToast('Ingrese su usuario.');
+            userInput.focus();
+            return;
+        }
+
+        if (!password) {
+            Utils.showToast('Ingrese su contraseña.');
+            passwordInput.focus();
+            return;
+        }
+
+        if (password.length < 8 || password.length > 128) {
+            Utils.showToast('La contraseña debe tener entre 12 y 128 caracteres.');
+            passwordInput.focus();
+            return;
+        }
+
         button.disabled = true;
-        button.textContent = 'Verificando…';
+        cancelButton.disabled = true;
+        userInput.disabled = true;
+        passwordInput.disabled = true;
+        button.textContent = 'Verificando acceso…';
+
         try {
-            const data = await SheetsAPI.request({ accion: 'LOGIN' });
-            if (data.status !== 'ok' || !data.token || data.expires <= Date.now()) {
-                return Utils.showToast('La cuenta institucional no tiene permiso para consultar las estadísticas.');
+            const data = await SheetsAPI.request({
+                accion: 'LOGIN',
+                usuario: usuario,
+                password: password
+            });
+
+            if (data.status === 'rate_limited') {
+                return Utils.showToast(
+                    'Demasiados intentos de acceso. Intente nuevamente más tarde.'
+                );
             }
+
+            if (data.status === 'busy') {
+                return Utils.showToast(
+                    'El servicio está ocupado. Intente nuevamente.'
+                );
+            }
+
+            if (data.status === 'unauthorized') {
+                return Utils.showToast(
+                    'Usuario o contraseña incorrectos.'
+                );
+            }
+
+            if (data.status !== 'ok' ||
+                typeof data.token !== 'string' ||
+                !/^[a-f0-9]{64}$/i.test(data.token) ||
+                !Number.isFinite(data.expires) ||
+                data.expires <= Date.now()) {
+
+                return Utils.showToast(
+                    'No se pudo establecer una sesión válida.'
+                );
+            }
+
             AppState.isLoggedIn = true;
             AppState.sessionToken = data.token;
             AppState.sessionExpires = data.expires;
+
             clearTimeout(AppState.sessionTimer);
-            AppState.sessionTimer = setTimeout(() => this.logout('La sesión expiró.'), data.expires - Date.now());
+
+            AppState.sessionTimer = setTimeout(
+                () => this.logout('La sesión expiró.'),
+                data.expires - Date.now()
+            );
+
             document.getElementById('login-modal').classList.add('hidden');
+
             UI.showPage('dashboard');
+
             await this.renderDashboard();
+
         } catch (error) {
-            Utils.showToast(error.message);
+            Utils.showToast(
+                error.message || 'No se pudo conectar con el servidor.'
+            );
+
         } finally {
+            passwordInput.value = '';
+            passwordInput.disabled = false;
+            userInput.disabled = false;
+            cancelButton.disabled = false;
             button.disabled = false;
-            button.textContent = 'Verificar acceso';
+            button.textContent = 'Iniciar sesión';
+
+            if (!AppState.isLoggedIn) {
+                passwordInput.focus();
+            }
         }
     },
     logout(message = 'Sesión cerrada.') {
@@ -579,10 +678,41 @@ const Dashboard = {
             if (allData.status !== 'ok') throw new Error('No se pudieron consultar las estadísticas.');
             const modeLabel = { ANONYMOUS: 'Estadísticas declaradas por el usuario', INSTITUTIONAL: 'Estadísticas por cuenta institucional', OFF: 'Estadísticas desactivadas' };
             scope.textContent = (modeLabel[allData.mode] || 'Estadísticas de uso') + (allData.limited ? ' · Últimos ' + allData.windowLimit + ' eventos' : '');
-            report.disabled = false;
 
-            AppState.vistasPorInt = allData.visualizaciones || {};
-            AppState.descargasPorInt = allData.descargas || {};
+            const normalizeCounts = source => {
+            const result = Object.create(null);
+
+            if (!source || typeof source !== 'object'
+                || Array.isArray(source)) {
+                return result;
+            }
+
+            const allowedOffices = new Set(
+                [...document.getElementById('intendencia').options]
+                    .map(option => option.value)
+                    .filter(Boolean)
+            );
+
+            for (const [office, count] of Object.entries(source)) {
+                if (
+                    allowedOffices.has(office) &&
+                    Number.isSafeInteger(count) &&
+                    count >= 0
+                ) {
+                    result[office] = count;
+                }
+            }
+
+            return result;
+        };
+
+        AppState.vistasPorInt = normalizeCounts(
+            allData.visualizaciones
+        );
+
+        AppState.descargasPorInt = normalizeCounts(
+            allData.descargas
+        );
 
             const entriesVis = Object.entries(AppState.vistasPorInt).filter(([sede, valor]) => valor > 0);
             const labelsVis = entriesVis.map(e => e[0]);
@@ -597,13 +727,26 @@ const Dashboard = {
             if (txtVis) txtVis.innerText = totalVis;
             if (txtDesc) txtDesc.innerText = totalDesc;
 
-            const combined = {};
+            const combined = Object.create(null);
             Object.entries(AppState.vistasPorInt).forEach(([s, v]) => combined[s] = (combined[s] || 0) + v);
             Object.entries(AppState.descargasPorInt).forEach(([s, v]) => combined[s] = (combined[s] || 0) + v);
 
-            const topSede = Object.keys(combined).length > 0
-                ? Object.keys(combined).reduce((a, b) => combined[a] > combined[b] ? a : b)
-                : "NINGUNA";
+            const actividad = Object.entries(combined)
+                .filter(([, total]) => total > 0);
+
+            const maxActividad = actividad.reduce(
+                (max, [, total]) => Math.max(max, total),
+                0
+            );
+
+            const sedesLideres = actividad
+                .filter(([, total]) => total === maxActividad)
+                .map(([sede]) => sede)
+                .sort();
+
+            const topSede = sedesLideres.length > 0
+                ? sedesLideres.join(' / ')
+                : 'NINGUNA';
 
             if (topSedeLabel) topSedeLabel.innerText = topSede;
 
@@ -611,14 +754,23 @@ const Dashboard = {
             Dashboard.growthValue = "N/A";
             Dashboard.growthSign = "";
 
-            if (allData.mesActual !== undefined && allData.mesAnterior !== undefined) {
-                if (allData.mesAnterior === 0 || allData.limited) {
-                    Dashboard.growthValue = 'N/A';
-                } else {
-                    const diff = allData.mesActual - allData.mesAnterior;
-                    const pct = (diff / allData.mesAnterior) * 100;
+            const currentMonth = allData.mesActual;
+            const previousMonth = allData.mesAnterior;
+
+            if (
+                Number.isSafeInteger(currentMonth) &&
+                Number.isSafeInteger(previousMonth) &&
+                currentMonth >= 0 &&
+                previousMonth > 0 &&
+                !allData.limited
+            ) {
+                const diff = currentMonth - previousMonth;
+                const pct = (diff / previousMonth) * 100;
+
+                if (Number.isFinite(pct)) {
                     Dashboard.growthValue = Math.abs(pct).toFixed(1);
-                    Dashboard.growthSign = pct > 0 ? "+" : (pct < 0 ? "-" : "");
+                    Dashboard.growthSign =
+                        pct > 0 ? '+' : pct < 0 ? '-' : '';
                 }
             }
 
@@ -647,11 +799,43 @@ const Dashboard = {
             this.renderBarChart('chart-desc', labelsDesc, valuesDesc, 'Descargas Excel');
             this.renderAuditLog(allData.ultimosRegistros || []);
 
+            report.disabled = false;
+
         } catch (e) {
             if (AppState.sessionToken === token) {
+                AppState.vistasPorInt = {};
+                AppState.descargasPorInt = {};
+
+                this.growthValue = 'N/A';
+                this.growthSign = '';
+
                 txtVis.textContent = 'Sin datos';
                 txtDesc.textContent = 'Sin datos';
+                topSedeLabel.textContent = 'NINGUNA';
                 scope.textContent = e.message;
+
+                const statGrowth =
+                    document.getElementById('stat-growth');
+
+                const statGrowthIcon =
+                    document.getElementById('stat-growth-icon');
+
+                statGrowth.textContent = 'N/A';
+                statGrowth.className =
+                    'text-3xl font-black text-gray-400';
+
+                statGrowthIcon.classList.add('hidden');
+
+                for (const id of [
+                    'chart-visChart',
+                    'chart-descChart'
+                ]) {
+                    window[id]?.destroy();
+                    window[id] = null;
+                }
+
+                this.renderAuditLog([]);
+                report.disabled = true;
             }
         }
     },
@@ -707,7 +891,7 @@ const Dashboard = {
                     y: { beginAtZero: true, grid: { color: 'rgba(200,200,200,0.2)' } },
                     x: { ticks: { autoSkip: false, maxRotation: 90, minRotation: 90, font: { size: 10 } }, grid: { display: false } }
                 },
-                animation: { duration: 2000, easing: 'easeOutQuart' }
+                animation: false
             },
             plugins: [
                 {
@@ -795,8 +979,18 @@ const Dashboard = {
 
         const imagenes = this.obtenerImagenesGraficos();
 
+        const sedesDestacadas = topSede.split(' / ');
+
+        const conclusionHTML = topSede === 'NINGUNA'
+            ? 'No se identificaron registros de visualizaciones ni descargas en el alcance consultado. Por lo tanto, no corresponde determinar una dependencia con mayor actividad.'
+            : sedesDestacadas.length > 1
+                ? `Las dependencias <b>${Utils.escapeHTML(topSede)}</b> presentan el mismo nivel máximo de actividad registrada en la plataforma.`
+                : `La dependencia <b>${Utils.escapeHTML(topSede)}</b> presenta el mayor volumen de actividad registrada en la plataforma.`;
+
         const diseñoHTML = `
-            <div style="padding: 40px; font-family: 'Helvetica', Arial, sans-serif; background-color: #f8fafc; min-height: 1000px;">
+
+                <div style="padding: 40px; font-family: Arial, Helvetica, sans-serif; background-color: #f8fafc; min-height: 1000px;">
+
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 4px solid #003366; padding-bottom: 15px; margin-bottom: 30px; background: white; padding: 20px; border-radius: 10px 10px 0 0;">
                     <div>
                         <h1 style="color: #003366; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px;">INFORME DE ACTIVIDAD DE USUARIOS</h1>
@@ -812,7 +1006,13 @@ const Dashboard = {
                 <div style="background: white; padding: 20px; border-radius: 10px; margin-bottom: 25px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
                     <h3 style="color: #003366; font-size: 16px; margin-top: 0; border-left: 5px solid #003366; padding-left: 15px;">I. RESUMEN EJECUTIVO</h3>
                     <p style="font-size: 13px; line-height: 1.6; color: #475569; text-align: justify; margin-bottom: 0;">
-                        El presente documento expone el monitoreo detallado de interacción y procesamiento de información a través de la plataforma institucional <b>Lector de Archivos TR5/TR6</b>. Este reporte proporciona métricas clave sobre el volumen de consultas (visualizaciones) y las exportaciones de bases de datos (descargas) ejecutadas por las diferentes Intendencias Regionales a nivel nacional.
+                        El presente documento presenta las estadísticas de uso de la
+                        plataforma institucional <b>Lector TR5, TR6 y RUC Masivo</b>,
+                        incluyendo las consultas procesadas (visualizaciones) y las
+                        exportaciones de información en formato Excel (descargas)
+                        realizadas por las dependencias usuarias. Los indicadores
+                        corresponden al alcance de los registros disponibles en el
+                        servicio de estadísticas.
                     </p>
                 </div>
 
@@ -827,7 +1027,16 @@ const Dashboard = {
                     </div>
                     <div style="flex: 1; background: white; padding: 15px; border-radius: 12px; border: 1px solid #e0e7ff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); text-align: center;">
                         <p style="margin: 0; color: #4338ca; font-size: 10px; font-weight: bold; text-transform: uppercase;">Crecimiento Mensual</p>
-                        <h2 style="margin: 10px 0; color: ${valCrecimiento === 'N/A' ? '#94a3b8' : (signoCrecimiento === '+' ? '#16a34a' : '#ef4444')}; font-size: 28px; font-weight: 800;">
+                        <h2 style="margin: 10px 0; color:
+                            ${valCrecimiento === 'N/A'
+                                ? '#94a3b8'
+                                : signoCrecimiento === '+'
+                                    ? '#16a34a'
+                                    : signoCrecimiento === '-'
+                                        ? '#ef4444'
+                                        : '#64748b'
+                            };
+                            font-size: 28px; font-weight: 800;">
                             ${signoCrecimiento}${valCrecimiento}${valCrecimiento !== 'N/A' ? '%' : ''}
                         </h2>
                     </div>
@@ -864,7 +1073,8 @@ const Dashboard = {
 
                 <div style="margin-top: 35px; background: #003366; color: white; padding: 25px; border-radius: 12px; page-break-inside: avoid; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
                     <p style="margin: 0; font-size: 13.5px; line-height: 1.6;">
-                        <b>CONCLUSIÓN ANALÍTICA:</b> Tras la evaluación de las métricas de uso, se identifica que la <b>${Utils.escapeHTML(topSede)}</b> registra el mayor índice de actividad en la plataforma. Se sugiere considerar estos patrones estadísticos para la toma de decisiones a nivel regional, priorización de soporte técnico y optimización continua de la infraestructura para garantizar el desempeño de la subdirección.
+                        <b>CONCLUSIÓN ANALÍTICA:</b>
+                        ${conclusionHTML}
                     </p>
                 </div>
                 <div style="margin-top: 40px; text-align: center; color: #94a3b8; font-size: 10px;">
@@ -931,7 +1141,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('open-tr').addEventListener('click', () => UI.showPage('procesador'));
     document.getElementById('open-ruc').addEventListener('click', () => UI.showPage('ruc'));
     document.getElementById('nav_procesador')?.addEventListener('click', () => UI.showPage('procesador'));
-    document.getElementById('lector-version').textContent = ReaderConfig.version + ' (' + ReaderConfig.revision + ')';
     const dashboardButton = document.getElementById('nav_dashboard');
     dashboardButton.hidden = !ReaderConfig.apiUrl;
     dashboardButton.addEventListener('click', () => {
@@ -940,7 +1149,7 @@ document.addEventListener('DOMContentLoaded', () => {
             Dashboard.renderDashboard();
         } else {
             document.getElementById('login-modal').classList.remove('hidden');
-            document.getElementById('btn_login_submit').focus();
+            document.getElementById('login-user').focus();
         }
     });
 
@@ -961,16 +1170,6 @@ document.addEventListener('DOMContentLoaded', () => {
     ['tr-reset-all', 'tr-reset-all-bottom'].forEach(id => document.getElementById(id)?.addEventListener('click', () => UI.resetWorkspaceTR()));
     document.getElementById('search_box')?.addEventListener('input', Core.runFilter);
 
-    // Modo Oscuro — toggle + persistencia
-    const btnDark = document.getElementById('btn-dark-mode');
-    const applyDark = (on) => {
-        document.documentElement.classList.toggle('dark-mode', on);
-        if (btnDark) btnDark.textContent = on ? '☀️' : '🌙';
-        try { localStorage.setItem('tr5_dark', on ? '1' : '0'); } catch {}
-    };
-    try { applyDark(localStorage.getItem('tr5_dark') === '1'); } catch {}
-    btnDark?.addEventListener('click', () => applyDark(!document.documentElement.classList.contains('dark-mode')));
-
     document.getElementById('btn_prev')?.addEventListener('click', () => {
         if (AppState.currentPage > 1) { AppState.currentPage--; UI.renderCurrentPage(); }
     });
@@ -984,16 +1183,31 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn_report_pdf')?.addEventListener('click', () => Dashboard.generarReportePDF());
     document.getElementById('btn_logout')?.addEventListener('click', () => Dashboard.logout());
 
-    // Login 
+    // Login administrativo
     document.getElementById('btn_login_submit')?.addEventListener('click', () => Dashboard.attemptLogin());
+
     const closeLogin = () => {
+        if (document.getElementById('btn_login_submit').disabled) return;
+
+        document.getElementById('login-password').value = '';
         document.getElementById('login-modal').classList.add('hidden');
         dashboardButton.focus();
     };
+
     document.getElementById('btn_login_cancel').addEventListener('click', closeLogin);
+
     document.getElementById('login-modal').addEventListener('keydown', event => {
-        if (event.key === 'Escape') closeLogin();
+        if (event.key === 'Escape') {
+            closeLogin();
+        }
+
+        if (event.key === 'Enter' &&
+            ['login-user', 'login-password'].includes(event.target.id)) {
+            event.preventDefault();
+            Dashboard.attemptLogin();
+        }
     });
+
 
     // actualizar drop zone
     const dropZone = document.getElementById('upload-zone');

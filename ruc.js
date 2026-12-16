@@ -1,4 +1,6 @@
-/* Procesamiento local de resultados RUC; no envía contenido ni eventos al backend. */
+/* Procesamiento local de resultados RUC.
+   El contenido de los archivos permanece en el navegador.
+   Se registran únicamente metadatos operativos mediante SheetsAPI. */
 const RucModel = {
     companyFields(records) {
         const labels = [...new Set(records.flatMap(r => r.source.dataset.columns.map(c => c.label)))];
@@ -12,43 +14,6 @@ const RucModel = {
             });
             return { label, variants, different: variants.size > 1 };
         });
-    },
-    companies(records) {
-        const groups = new Map();
-        records.forEach(r => {
-            if (!/^\d{11}$/.test(r.ruc)) return;
-            if (!groups.has(r.ruc)) groups.set(r.ruc, []);
-            groups.get(r.ruc).push(r);
-        });
-        return [...groups].map(([ruc, items]) => ({ ruc, records: items, fields: this.companyFields(items) }));
-    },
-    consolidatedSheets(records) {
-        const companies = this.companies(records);
-        const labels = [...new Set(companies.flatMap(c => c.fields.map(f => f.label)))];
-        const rows = [['RUC agrupado', 'Apariciones', ...labels]];
-        const variants = [['RUC', 'Campo', 'Valor original', 'Presente', 'ZIP', 'TXT', 'Fila']];
-        companies.forEach(company => {
-            rows.push([company.ruc, company.records.length, ...labels.map(label => {
-                const field = company.fields.find(f => f.label === label);
-                return !field ? '' : field.different ? '[VALORES DIFERENTES: ver Variantes]' : [...field.variants.keys()][0] ?? '';
-            })]);
-            company.fields.filter(f => f.different).forEach(field => field.variants.forEach((items, value) => items.forEach(r => {
-                variants.push([company.ruc, field.label, value ?? '', value === null ? 'No' : 'Sí', r.source.zipName, r.source.entryName, r.sourceRow]);
-            })));
-        });
-        return [{ name: 'RUC_Unicos', rows }, { name: 'Variantes', rows: variants }];
-    },
-    selectionKey(record) {
-        return /^\d{11}$/.test(record.ruc) ? `ruc:${record.ruc}` : `row:${record.id}`;
-    },
-    exportRecords(model, scope, selected, filtered, zipId, currentRuc) {
-        if (scope === 'all' || scope === 'consolidated') return model.records.slice();
-        if (scope === 'company') return (model.groups.get(currentRuc) || []).slice();
-        if (scope === 'filtered') return filtered.slice();
-        if (scope === 'selected') return model.records.filter(r => selected.has(this.selectionKey(r)));
-        if (scope === 'repeated' || scope === 'differences') return model.records.filter(r => model[scope].has(r.ruc));
-        if (scope === 'zip') return model.records.filter(r => String(r.source.zipId) === zipId);
-        throw new Error('Alcance no reconocido.');
     },
     // El alcance de descarga depende exclusivamente de los filtros de la sección 2.
     exportForView(model, currentRows, query, mode) {
@@ -77,7 +42,6 @@ const RucModel = {
             ['Hoja', 'ZIP', 'TXT', 'Codificación', 'Fila original', 'Línea original'],
             ...records.map(r => [sheetNames.get(r.source), r.source.zipName, r.source.entryName, r.source.encoding || '', r.sourceRow, r.rawLine])
         ] });
-        if (context.consolidated) sheets.push(...this.consolidatedSheets(records));
         return sheets;
     },
     consolidate(sources) {
@@ -217,7 +181,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
         if (!UI.requireIntendencia() || busy || exporting) return;
         const files = [...el('ruc-files').files];
         if (!files.length) return status('Seleccione uno o varios archivos (ZIP o TXT).');
-        const processingStarted=performance.now(), processingOffice=AppState.intendencia;
+        const processingOffice = AppState.intendencia;
         busy = true;
         el('ruc-load').disabled = true; el('ruc-cancel').disabled = false; el('ruc-files').disabled = true;
         const request = ++generation;
@@ -228,8 +192,12 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
             const result = await Processing.run('RUC', files, message => { if (request === generation) status(message); });
             if (request !== generation) return;
             const incoming = result.model;
-            const metadata = { intendencia: processingOffice, modulo: 'RUC', registros: incoming.records.length, archivos: files.length,
-                bytes: files.reduce((sum, file) => sum + file.size, 0), duracionMs: performance.now() - processingStarted };
+            const metadata = {
+                intendencia: processingOffice,
+                modulo: 'RUC',
+                registros: incoming.records.length,
+                archivos: files.length
+            };
             if (result.rejectedSources) SheetsAPI.event('ERROR', metadata);
             el('ruc-issues').replaceChildren(...result.issues.map(issue => cell('li', issue)));
             const omitted = result.issueCount - result.issues.length;
@@ -244,6 +212,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
             consultationOffice = processingOffice;
             page = 0;
             el('ruc-detail').classList.add('hidden');
+            el('ruc-detail-title').textContent = '';
             el('ruc-detail-content').replaceChildren();
             el('ruc-search').value = '';
             el('ruc-filter').value = 'all';
@@ -288,6 +257,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
         el('ruc-view-records').classList.add('active');
         el('ruc-view-companies').classList.remove('active');
         el('ruc-detail').classList.add('hidden');
+        el('ruc-detail-title').textContent = '';
         el('ruc-detail-content').replaceChildren();
         el('ruc-issues').replaceChildren();
         el('ruc-head').replaceChildren();
@@ -314,7 +284,11 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
     };
     el('ruc-view-records').addEventListener('click', () => setView('records'));
     el('ruc-view-companies').addEventListener('click', () => setView('companies'));
-    el('ruc-detail-close').addEventListener('click', () => { el('ruc-detail').classList.add('hidden'); });
+    el('ruc-detail-close').addEventListener('click', () => {
+        el('ruc-detail').classList.add('hidden');
+        el('ruc-detail-title').textContent = '';
+        el('ruc-detail-content').replaceChildren();
+    });
     el('ruc-search').addEventListener('input', () => {
         clearTimeout(searchTimer);
         searchTimer = setTimeout(() => { page = 0; render(); }, 180);
@@ -333,7 +307,12 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
         const intendencia = consultationOffice;
         const request = generation;
         const feedback = el('ruc-export-status');
-        const context = { intendencia, scope, query, filter: el('ruc-filter').selectedOptions[0].textContent, consolidated: false };
+        const context = {
+            intendencia,
+            scope,
+            query,
+            filter: el('ruc-filter').selectedOptions[0].textContent
+        };
         exporting = true;
         el('ruc-load').disabled = true;
         feedback.textContent = 'Preparando el Excel…';

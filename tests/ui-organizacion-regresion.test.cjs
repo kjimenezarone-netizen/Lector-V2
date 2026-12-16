@@ -33,12 +33,38 @@ test('El selector de columnas visuales TR y exportaci처n redundante desaparecen;
   assert.ok(!html.includes('id="btn_download_excel"'));
   assert.ok(!js.includes('ColumnChooser.mount(\'tr-column-options\''));
   assert.ok(js.includes('const cols = AppState.globalCols;'));
-  for (const id of ['tr-export-prepare','tr-export-download','tr-export-details','tr-reset-all','tr-reset-all-bottom','ruc-reset-all']) {
+  assert.ok(!html.includes('id="tr-export-prepare"'),
+  'La exportaci처n directa no debe requerir un bot처n de preparaci처n');
+  for (const id of ['tr-export-download','tr-export-details','tr-reset-all','tr-reset-all-bottom','ruc-reset-all']) {
     assert.ok(html.includes(`id="${id}"`), `${id} ausente`);
   }
-  assert.ok(exportJs.includes('TRAnalysis.describeExport('));
-  assert.ok(exportJs.includes("ExportFile.run('TR'"));
+  assert.ok(
+      !exportJs.includes('preview()'),
+      'La previsualizaci처n obsoleta debe desaparecer'
+  );
+
+  assert.ok(
+      /ExportFile\.run\(\s*'TR'/.test(exportJs),
+      'El motor de exportaci처n debe mantenerse operativo'
+  );
+
+  assert.ok(
+      exportJs.includes('ExportFile.save('),
+      'La descarga directa debe mantenerse'
+  );
+
+  assert.ok(
+      /Dashboard\.registrarEnDrive\(\s*'DESCARGAR_EXCEL'/.test(exportJs),
+      'La contabilizaci처n de descargas debe mantenerse'
+  );
+
+  assert.ok(
+      exportJs.includes("ExportFile.cancel('TR')"),
+      'La cancelaci처n interna debe mantenerse'
+  );
+
   assert.ok(!exportJs.includes('quickDownload()'));
+
 });
 
 test('Limpiar selecci처n TR no borra datasets; limpiar todo requiere confirmaci처n', () => {
@@ -69,8 +95,17 @@ test('Limpiar selecci처n TR no borra datasets; limpiar todo requiere confirmaci�
     sessionStorage: { getItem: () => null, removeItem() {} },
     localStorage: { getItem: () => null, setItem() {} },
     Processing: { cancel() {} },
-    TRView: { reset() { resetView++; } },
-    TRExport: { invalidate() { invalidate++; } },
+    TRView: {
+        reset() {
+            resetView++;
+            context.TRExport.invalidate();
+        }
+    },
+    TRExport: {
+        invalidate() {
+            invalidate++;
+        }
+    },
     Option: class { constructor(text, value) { this.text=text; this.value=value; } },
     console, setTimeout, clearTimeout,
   });
@@ -93,7 +128,11 @@ test('Limpiar selecci처n TR no borra datasets; limpiar todo requiere confirmaci�
   assert.ok(node('file_metrics_container').classList.contains('hidden'));
   assert.equal(node('tr-reset-all-bottom').disabled, true);
   assert.equal(resetView, 1);
-  assert.ok(invalidate > 0);
+  assert.equal(
+      invalidate,
+      1,
+      'La exportaci처n debe invalidarse una sola vez'
+  );
 });
 
 test('Limpieza RUC expl챠cita y descarga sin controles de selecci처n', () => {

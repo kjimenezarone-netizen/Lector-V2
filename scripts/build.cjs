@@ -2,32 +2,158 @@ const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { Transform } = require('node:stream');
-const browserify = require('browserify');
-const { transformSync } = require('esbuild');
+const esbuild = require('esbuild');
 const { minify } = require('terser');
 const pkg = require('../package.json');
 
 const root = path.resolve(__dirname, '..');
-const output = path.join(root, 'dist');
+const testBuild = process.argv.includes('--test');
+const offlineBuild = testBuild || process.argv.includes('--offline');
+const output = path.join(root, testBuild ? 'dist-test' : 'dist');
 const template = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const modules = [
     'report-schema.js', 'file-parser.js', 'processing-engine.js', 'processing-client.js', 'processing-worker.js',
     'tr-analysis.js', 'tr-filters.js', 'tr-export.js', 'export-file.js', 'export-worker.js', 'workbook.js',
-    'script.js', 'ruc.js', 'sheets-api.js', 'diagnostics.js', 'style.css'
+    'script.js', 'ruc.js', 'sheets-api.js', 'style.css', 'img/sunafil-logo.png', 'img/Logotipo.png'
 ];
 const vendor = {
     'jszip.min.js': 'jszip/dist/jszip.min.js',
     'chart.umd.min.js': 'chart.js/dist/chart.umd.min.js',
     'html2pdf.bundle.min.js': 'html2pdf.js/dist/html2pdf.bundle.min.js',
-    'open-sans-latin.woff2': '@fontsource-variable/open-sans/files/open-sans-latin-wght-normal.woff2'
 };
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 
+async function bundleExcelJS() {
+    const result = await esbuild.build({
+        stdin: {
+            contents: `
+                globalThis.Buffer = require('buffer').Buffer;
+                globalThis.process = require('process');
+                module.exports = require(
+                    './node_modules/exceljs/lib/exceljs.browser.js'
+                );
+            `,
+            resolveDir: root,
+            sourcefile: 'exceljs-entry.cjs',
+            loader: 'js'
+        },
+        absWorkingDir: root,
+        bundle: true,
+        platform: 'browser',
+        format: 'iife',
+        globalName: 'ExcelJS',
+        target: 'es2019',
+        write: false,
+        metafile: true,
+        legalComments: 'inline',
+        define: {
+            global: 'globalThis'
+        },
+        alias: {
+            stream: 'stream-browserify',
+            buffer: 'buffer/',
+            process: 'process/browser',
+            events: 'events/',
+            util: 'util/'
+        },
+        plugins: [
+            {
+                name: 'lector-browser-restrictions',
+                setup(build) {
+                    build.onResolve(
+                        { filter: /^(node:)?(fs|crypto)$/ },
+                        args => ({
+                            path: args.path.replace(/^node:/, ''),
+                            namespace: 'restricted-node'
+                        })
+                    );
+
+                    build.onLoad(
+                        { filter: /.*/, namespace: 'restricted-node' },
+                        args => ({
+                            contents: `
+                                module.exports = new Proxy({}, {
+                                    get(target, property) {
+                                        return function () {
+                                            throw new Error(
+                                                'Modulo ${args.path} no disponible: ' +
+                                                String(property)
+                                            );
+                                        };
+                                    }
+                                });
+                            `,
+                            loader: 'js'
+                        })
+                    );
+                }
+            }
+        ]
+    });
+
+    const forbidden = Object.keys(result.metafile.inputs)
+        .filter(file =>
+            /(^|[\\/])(elliptic|crypto-browserify|browserify-sign|create-ecdh)([\\/]|$)/
+                .test(file)
+        );
+
+    if (forbidden.length > 0) {
+        throw new Error(
+            'Dependencias criptograficas no permitidas: ' +
+            forbidden.join(', ')
+        );
+    }
+
+    return result.outputFiles[0].text;
+}
+
 function configuration() {
-    const apiUrl = (process.env.LEC_API_URL || '').trim();
-    const telemetryMode = (process.env.LEC_TELEMETRY_MODE || 'OFF').toUpperCase();
-    const withCredentials = process.env.LEC_API_CREDENTIALS === 'include';
+    const offline = offlineBuild;
+    const configPath = path.join(root, 'lector.config.json');
+
+    let projectConfig = {};
+
+    if (!offline) {
+        if (!fs.existsSync(configPath)) {
+            throw new Error(
+                'No se encontró lector.config.json en la raíz del proyecto.'
+            );
+        }
+
+        projectConfig = JSON.parse(
+            fs.readFileSync(configPath, 'utf8')
+        );
+    }
+
+    const apiUrl = offline ? '' :
+        (process.env.LEC_API_URL ?? projectConfig.apiUrl ?? '').trim();
+
+    const telemetryMode = offline ? 'OFF' :
+        (process.env.LEC_TELEMETRY_MODE ??
+            projectConfig.telemetryMode ?? '').trim().toUpperCase();
+
+    const apiCredentials = offline ? 'omit' :
+        (process.env.LEC_API_CREDENTIALS ??
+            projectConfig.apiCredentials ?? 'omit').trim().toLowerCase();
+
+    if (!['include', 'omit'].includes(apiCredentials)) {
+        throw new Error('La configuración apiCredentials no es válida.');
+    }
+
+    if (!offline && (!apiUrl || telemetryMode === 'OFF')) {
+        throw new Error(
+            'La compilación requiere una API configurada y estadísticas habilitadas.'
+        );
+    }
+
+    if (telemetryMode === 'ANONYMOUS' && apiCredentials !== 'omit') {
+        throw new Error(
+            'El modo ANONYMOUS requiere apiCredentials=omit.'
+        );
+    }
+
+    const withCredentials = apiCredentials === 'include';
+
     if (!['OFF', 'ANONYMOUS', 'INSTITUTIONAL'].includes(telemetryMode)) throw new Error('LEC_TELEMETRY_MODE no es válido.');
     if (!apiUrl && telemetryMode !== 'OFF') throw new Error('Configure LEC_API_URL antes de habilitar estadísticas.');
     let apiOrigin = null;
@@ -40,7 +166,9 @@ function configuration() {
                 throw new Error('Use una URL HTTPS sin credenciales ni fragmento en LEC_API_URL.');
             }
             apiOrigin = url.origin;
-            if (!withCredentials) throw new Error('El acceso institucional externo requiere LEC_API_CREDENTIALS=include.');
+            if (telemetryMode === 'INSTITUTIONAL' && !withCredentials) {
+                throw new Error('El acceso institucional externo requiere LEC_API_CREDENTIALS=include.');
+            }
         }
     }
     let revision = process.env.LEC_REVISION;
@@ -65,21 +193,7 @@ async function build() {
         require.resolve('tailwindcss/lib/cli.js'), '--config', path.join(root, 'tailwind.config.cjs'), '--minify'
     ], { cwd: root, maxBuffer: 4 * 1024 * 1024 });
     content.set('tailwind.css', css);
-    const excelSource = await new Promise((resolve, reject) => {
-        const bundle = browserify(path.join(root, 'node_modules/exceljs/lib/exceljs.browser.js'), { standalone: 'ExcelJS' });
-        bundle.transform({ global: true }, file => {
-            if (!file.split(path.sep).includes('uuid') || !file.endsWith('.js')) return new Transform({ transform(chunk, _, done) { done(null, chunk); } });
-            let source = '';
-            return new Transform({
-                transform(chunk, _, done) { source += chunk; done(); },
-                flush(done) {
-                    try { done(null, transformSync(source, { target: 'es2019', loader: 'js' }).code); }
-                    catch (error) { done(error); }
-                }
-            });
-        });
-        bundle.bundle((error, bytes) => error ? reject(error) : resolve(bytes.toString()));
-    });
+    const excelSource = await bundleExcelJS();
     const excelBundle = await minify(excelSource, { format: { comments: /^!|@license|@preserve/ } });
     content.set('exceljs.min.js', Buffer.from(excelBundle.code));
     const configCode = 'const ReaderConfig = Object.freeze({ ...' + JSON.stringify(config)
@@ -103,7 +217,11 @@ async function build() {
 
     fs.rmSync(output, { recursive: true, force: true });
     fs.mkdirSync(path.join(output, assets), { recursive: true });
-    for (const [name, bytes] of content) fs.writeFileSync(path.join(output, assets, name), bytes);
+    for (const [name, bytes] of content) {
+        const destination = path.join(output, assets, name);
+        fs.mkdirSync(path.dirname(destination), { recursive: true });
+        fs.writeFileSync(destination, bytes);
+    }
     fs.writeFileSync(path.join(output, 'index.html'), index);
     fs.writeFileSync(path.join(output, '.nojekyll'), '');
     fs.writeFileSync(path.join(output, 'version.json'), JSON.stringify({
@@ -118,7 +236,7 @@ async function build() {
     }
     const pdfLicense = path.join(root, 'node_modules/html2pdf.js/dist/html2pdf.bundle.min.js.LICENSE.txt');
     fs.copyFileSync(pdfLicense, path.join(licenses, 'html2pdf.bundle.LICENSE.txt'));
-    console.log('Lector ' + config.version + ' (' + config.revision + ') · dist · ' + release);
+    console.log('Lector ' + config.version +' (' + config.revision + ') · ' + path.basename(output) + ' · ' + release);
 }
 
 build().catch(error => { console.error(error.message); process.exitCode = 1; });

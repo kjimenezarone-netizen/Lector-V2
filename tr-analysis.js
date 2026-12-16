@@ -21,21 +21,6 @@ const TRAnalysis = {
         }
         return [p.type, p.number, [...p.names].join(' / '), tr5, tr6, multi, p.status, p.identityDifference ? 'Sí' : 'No'];
     },
-    describeExport(analysis, people) {
-        const rows = { TR5: 0, TR6: 0 };
-        for (const person of people) {
-            rows.TR5 += person.TR5.length;
-            rows.TR6 += person.TR6.length;
-        }
-        const records = rows.TR5 + rows.TR6;
-        return { records, sheets: [
-            { name: 'Resumen', rows: 9 + (analysis.schemaIssues?.length ?? 0), columns: 2 },
-            { name: 'Trabajadores', rows: people.length, columns: this.workerHeader.length },
-            { name: 'Historico laboral', rows: rows.TR5, columns: 9 },
-            ...analysis.datasets.map(dataset => ({ name: dataset.type + ' Original', rows: rows[dataset.type], columns: dataset.columns.length })),
-            { name: 'Fuentes', rows: records, columns: 4 }
-        ] };
-    },
     sheets(analysis, people, context) {
         const items = people.flatMap(p => [...p.TR5, ...p.TR6]);
         const sources = analysis.datasets;
@@ -183,7 +168,7 @@ const TRView = {
         document.getElementById('tr-export-scope').value = 'all';
         document.getElementById('tr-person-search').value = '';
         document.getElementById('tr-person-filter').value = 'all';
-        for (const [id, value] of [['tr-worker-field','all'],['tr-worker-type',''],['tr-worker-occupation','']]) {
+        for (const [id, value] of [['tr-worker-type',''],['tr-worker-occupation','']]) {
             const element = document.getElementById(id);
             if (element) { element.replaceChildren(); element.value = value; }
         }
@@ -192,7 +177,6 @@ const TRView = {
         const filteredButton = document.getElementById('tr-export-current-filter');
         if (filteredButton) filteredButton.disabled = true;
         TRFilterUI.reset(); TRExport.invalidate();
-        document.getElementById('tr-diagnostic-preview').replaceChildren();
         document.getElementById('tr-people').classList.add('hidden');
         document.getElementById('tr-person-detail').replaceChildren();
     },
@@ -217,7 +201,6 @@ const TRView = {
             }));
             select.value = defaultValue;
         };
-        fill('tr-worker-field', TRFilters.searchableFields(analysis), 'all');
         fill('tr-worker-type', [{value:'',label:'Todos los tipos'},
             ...TRFilters.documentTypes(analysis).map(value => ({value,label:value}))], '');
         const occupations = TRFilters.occupations(analysis);
@@ -234,7 +217,7 @@ const TRView = {
     },
     clearWorkerFilters() {
         if (!this.analysis) return;
-        for (const [id, value] of [['tr-person-search',''], ['tr-worker-field','all'],
+        for (const [id, value] of [['tr-person-search',''],
             ['tr-worker-type',''], ['tr-worker-occupation',''], ['tr-person-filter','all']]) {
             const element = document.getElementById(id);
             if (element) element.value = value;
@@ -279,7 +262,7 @@ const TRView = {
         if (!this.analysis) return;
         const el = id => document.getElementById(id);
         const query = el('tr-person-search').value;
-        const field = el('tr-worker-field').value;
+        const field = 'all';
         const documentType = el('tr-worker-type').value;
         const occupation = el('tr-worker-occupation').value;
         // Los accesos rápidos complementan al selector de estado, sin duplicarlo.
@@ -444,13 +427,29 @@ const TRView = {
         const actionsDiv = document.createElement('div');
         actionsDiv.className = 'flex items-center gap-2';
         const exportButton = document.createElement('button');
-        exportButton.textContent = '📥 Previsualizar este trabajador';
+        exportButton.type = 'button';
+        exportButton.textContent = '📥 Exportar este trabajador';
         exportButton.className = 'bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2.5 rounded-xl border border-white/20 transition-all';
         exportButton.addEventListener('click', () => {
-            document.getElementById('tr-export-scope').value = 'individual';
-            TRExport.preview();
+            const scope = document.getElementById('tr-export-scope');
+            const details = document.getElementById('tr-export-details');
+
+            if (details) details.open = true;
+
+            TRExport.syncScopeOptions();
+            scope.value = 'individual';
+            TRExport.invalidate();
+            TRExport.syncScopeOptions();
+
+            document.getElementById('tr-export-center')?.scrollIntoView({
+                block: 'start',
+                behavior: 'smooth'
+            });
+
+            scope.focus({ preventScroll: true });
         });
         actionsDiv.appendChild(exportButton);
+
         cardHeader.appendChild(actionsDiv);
         container.appendChild(cardHeader);
 
@@ -612,7 +611,7 @@ const TRView = {
 };
 
 if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', () => {
-    ['tr-person-search', 'tr-person-filter', 'tr-worker-field', 'tr-worker-type', 'tr-worker-occupation'].forEach(id => {
+    ['tr-person-search', 'tr-person-filter', 'tr-worker-type', 'tr-worker-occupation'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener(id === 'tr-person-search' ? 'input' : 'change', () => {
             if (id === 'tr-person-filter') TRView.activeQuickFilter = 'all';
@@ -624,13 +623,23 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
     document.getElementById('tr-cross-filter-clear')?.addEventListener('click', () => TRView.clearWorkerFilters());
     document.getElementById('tr-export-current-filter')?.addEventListener('click', () => {
         if (!TRView.analysis || !TRView.hasActiveWorkerFilters() || !TRView.filtered.length) return;
+
         const scope = document.getElementById('tr-export-scope');
         const details = document.getElementById('tr-export-details');
+
         if (details) details.open = true;
+
         TRExport.syncScopeOptions();
         scope.value = 'filtered';
-        TRExport.preview();
-        document.getElementById('tr-export-center')?.scrollIntoView({block:'start',behavior:'smooth'});
+        TRExport.invalidate();
+        TRExport.syncScopeOptions();
+
+        document.getElementById('tr-export-center')?.scrollIntoView({
+            block: 'start',
+            behavior: 'smooth'
+        });
+
+        scope.focus({ preventScroll: true });
     });
     const selFilt = document.getElementById('tr-select-filtered');
     if (selFilt) selFilt.addEventListener('click', () => {

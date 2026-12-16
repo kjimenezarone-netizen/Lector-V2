@@ -38,20 +38,6 @@ const TRFilters = {
         }
         return [...values.values()].sort((a,b) => a.localeCompare(b,'es'));
     },
-    searchableFields(analysis) {
-        const defaults = [
-            { value: 'all', label: 'Todos los campos' },
-            { value: 'surname', label: 'Apellido paterno o materno' },
-            { value: 'names', label: 'Nombres' },
-            { value: 'document', label: 'Tipo o número de documento' },
-            { value: 'occupation', label: 'Oficio u ocupación' }
-        ];
-        const extra = analysis.datasets.flatMap(dataset => dataset.columns.map(column => ({
-            value: `raw:${dataset.type}:${column.index}`,
-            label: `${dataset.type} · ${column.label}`
-        })));
-        return [...defaults, ...extra];
-    },
     matchesWorker(person, { query = '', field = 'all', documentType = '', occupation = '' } = {}) {
         if (documentType && this.text(person.type) !== this.text(documentType)) return false;
         if (occupation && !this.workerOccupations(person).some(value => this.text(value) === this.text(occupation))) return false;

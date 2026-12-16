@@ -29,7 +29,12 @@ test('RUC: la descarga sin filtros conserva todos los registros, incluso duplica
     assert.equal(rows.length, 4);
     assert.deepEqual(rows, model.records);
     assert.notStrictEqual(rows, model.records);
-    const sheets = RucModel.exportSheets(rows, { scope: 'Todos los registros originales', intendencia: 'PRUEBA', query: '', filter: 'Todos los registros', consolidated: false });
+    const sheets = RucModel.exportSheets(rows, {
+        scope: 'Todos los registros originales',
+        intendencia: 'PRUEBA',
+        query: '',
+        filter: 'Todos los registros'
+    });
     assert.deepEqual(sheets.map(s => s.name), ['Resumen', 'Original_1', 'Fuentes']);
     assert.equal(sheets[1].rows.length, 5);
     assert.deepEqual(sheets[1].rows[0], ['NumeroRuc', 'RazonSocial', 'Estado']);

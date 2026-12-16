@@ -4,9 +4,7 @@ const TRExport = {
     invalidate() {
         ExportFile.cancel('TR');
         this.snapshot = null;
-        document.getElementById('tr-export-cancel').disabled = true;
         document.getElementById('tr-export-status').textContent = '';
-        document.getElementById('tr-export-preview').classList.add('hidden');
         this.syncDownloadControls();
     },
     syncDownloadControls() {
@@ -20,7 +18,6 @@ const TRExport = {
         const count = counts[scope] ?? 0;
         const disabled = !count || AppState.trBusy || this.busy;
         document.getElementById('tr-export-download').disabled = disabled;
-        document.getElementById('tr-export-prepare').disabled = disabled;
         const label = document.getElementById('tr-export-download-label');
         const peopleLabel = count === 1 ? 'trabajador' : 'trabajadores';
         label.textContent = scope === 'all' ? 'Descargar archivo completo'
@@ -93,7 +90,7 @@ const TRExport = {
         const criteria = [
             TRView.activeQuickFilter !== 'all' ? quickLabels[TRView.activeQuickFilter] :
                 el('tr-person-filter').value !== 'all' ? el('tr-person-filter').selectedOptions[0].textContent : null,
-            el('tr-person-search').value.trim() ? `Campo: ${el('tr-worker-field').selectedOptions[0].textContent}` : null,
+            el('tr-person-search').value.trim()? `Búsqueda: ${el('tr-person-search').value.trim()}`: null,
             enabledSelect('tr-worker-type') ? `Tipo documento: ${enabledSelect('tr-worker-type')}` : null,
             enabledSelect('tr-worker-occupation') ? `Oficio u ocupación: ${enabledSelect('tr-worker-occupation')}` : null,
             ...TRFilterUI.descriptions()
@@ -107,25 +104,6 @@ const TRExport = {
             metadata: { intendencia: context.intendencia, modulo: analysis.paired ? 'TR5_TR6' : analysis.datasets[0].type, registros: records, archivos: analysis.datasets.length }
         };
     },
-    preview() {
-        if (!UI.requireIntendencia() || AppState.trBusy || this.busy) return;
-        this.invalidate();
-        const snapshot = this.snapshotForScope();
-        if (!snapshot) return Utils.showToast('El alcance elegido no contiene trabajadores.', 'info');
-        this.snapshot = snapshot;
-        const { analysis, people, context, scopeCode } = snapshot;
-        const { sheets, records } = TRAnalysis.describeExport(analysis, people);
-        const el = id => document.getElementById(id);
-        el('tr-export-summary').textContent = context.scope + ': ' + people.length + ' trabajadores · ' + records + ' registros. Se incluyen todas las columnas originales.';
-        el('tr-export-summary').textContent += scopeCode === 'filtered'
-            ? ` Criterios aplicados: ${context.filter}. Se conservan todas las filas TR5/TR6 asociadas.`
-            : ` Filtros activos en pantalla: ${context.filter}.`;
-        el('tr-export-sheets').replaceChildren(...sheets.map(s=>{ const li=document.createElement('li'); li.textContent=`${s.name}: ${s.rows} filas · ${s.columns} columnas`; return li; }));
-        const table = el('tr-export-sample'); table.replaceChildren();
-        [TRAnalysis.workerHeader, ...people.slice(0, 5).map(person => TRAnalysis.workerRow(person))].forEach((values,index)=>{const row=document.createElement('tr');values.forEach(value=>{const cell=document.createElement(index?'td':'th');cell.textContent=value;row.appendChild(cell);});table.appendChild(row);});
-        el('tr-export-preview').classList.remove('hidden');
-        el('tr-export-preview').scrollIntoView({block:'nearest'});
-    },
     getFilename(analysis, intendencia) {
         let company = (analysis?.company || '').trim();
         company = company.replace(/[<>:"/\\|?*]/g, '').replace(/\s+/g, '_');
@@ -135,35 +113,74 @@ const TRExport = {
         if (ruc) return `Reporte_${ruc}_${intendencia || 'SUNAFIL'}.xlsx`;
         return `Reporte_TR_${intendencia || 'SUNAFIL'}.xlsx`;
     },
+
     async download() {
         if (!UI.requireIntendencia() || AppState.trBusy || this.busy) return;
-        const snapshot = this.snapshot || this.snapshotForScope();
-        if (!snapshot) return Utils.showToast('El alcance elegido no contiene trabajadores.', 'info');
+
+        const snapshot = this.snapshotForScope();
+
+        if (!snapshot) {
+            return Utils.showToast(
+                'El alcance elegido no contiene trabajadores.',
+                'info'
+            );
+        }
+
         this.snapshot = snapshot;
+
         const status = document.getElementById('tr-export-status');
-        const cancel = document.getElementById('tr-export-cancel');
         const { analysis, people, context } = snapshot;
+
         this.busy = true;
         this.syncDownloadControls();
-        cancel.disabled = false;
+
         status.textContent = 'Preparando el Excel…';
+
         try {
-            const bytes = await ExportFile.run('TR', { analysis, people, context }, message => { status.textContent = message; });
+            const bytes = await ExportFile.run(
+                'TR',
+                { analysis, people, context },
+                message => {
+                    if (snapshot === this.snapshot) {
+                        status.textContent = message;
+                    }
+                }
+            );
+
             if (snapshot !== this.snapshot) return;
-            const filename = this.getFilename(analysis, context.intendencia);
-            const finalName = snapshot.scopeCode === 'all' ? filename : filename.slice(0, -5) + '_' + snapshot.scopeCode + '.xlsx';
+
+            const filename = this.getFilename(
+                analysis,
+                context.intendencia
+            );
+
+            const finalName = snapshot.scopeCode === 'all'
+                ? filename
+                : filename.slice(0, -5) + '_' + snapshot.scopeCode + '.xlsx';
+
             ExportFile.save(bytes, finalName);
-            Dashboard.registrarEnDrive('DESCARGAR_EXCEL', snapshot.metadata);
+
+            Dashboard.registrarEnDrive(
+                'DESCARGAR_EXCEL',
+                snapshot.metadata
+            );
+
             status.textContent = 'Excel descargado: ' + finalName;
+
         } catch (error) {
-            if (snapshot === this.snapshot) status.textContent = error.message;
+            if (snapshot === this.snapshot) {
+                status.textContent = error.message;
+            }
         } finally {
             this.busy = false;
-            cancel.disabled = true;
+
+            if (snapshot === this.snapshot) {
+                this.snapshot = null;
+            }
+
             this.syncDownloadControls();
         }
     }
-
 };
 if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded',()=>{
@@ -172,9 +189,7 @@ if (typeof document !== 'undefined') {
             TRExport.invalidate();
             TRExport.syncScopeOptions();
         });
-        document.getElementById('tr-export-prepare').addEventListener('click',()=>TRExport.preview());
         document.getElementById('tr-export-download').addEventListener('click', () => TRExport.download());
-        document.getElementById('tr-export-cancel').addEventListener('click', () => ExportFile.cancel('TR'));
         const directBtn = document.getElementById('tr-direct-download-excel');
         if (directBtn) directBtn.addEventListener('click', () => {
             document.getElementById('tr-export-details').open = true;

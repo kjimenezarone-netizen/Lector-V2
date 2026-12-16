@@ -1,46 +1,196 @@
-# Configurar las estadísticas del lector
+# Instalación y configuración del backend del Lector
 
-El lector procesa archivos y genera Excel localmente. Si necesitas estadísticas, prepara una hoja de pruebas en Google Workspace, abre el proyecto vinculado y actualiza Code.gs. Ejecuta inicializar para crear Eventos_v3. La pestaña Eventos de versiones anteriores se conserva aparte.
+## 1. Descripción
 
-En las propiedades del script, configura:
+El Lector TR5, TR6 y RUC Masivo procesa archivos
+y genera documentos Excel localmente.
 
-| Propiedad | Significado |
+Google Apps Script proporciona el servicio de
+estadísticas y autenticación administrativa.
+
+Los archivos originales y los datos personales
+procesados no se envían al servicio de estadísticas.
+
+## 2. Archivos del backend
+
+- Code.gs: API, autenticación, sesiones y estadísticas.
+- Seguridad.gs: derivación criptográfica de contraseñas.
+- backend.test.cjs: pruebas funcionales locales.
+- seguridad.test.cjs: pruebas criptográficas locales.
+
+Los archivos de pruebas no se copian a Google Apps Script.
+
+## 3. Propiedades del proyecto
+
+| Propiedad | Descripción |
 | --- | --- |
-| INSTITUTIONAL_DOMAIN | Dominio de Google Workspace autorizado |
-| ADMIN_EMAILS | Correos de administradores separados por comas |
-| TELEMETRY_MODE | OFF, INSTITUTIONAL o ANONYMOUS. El valor inicial es OFF. |
-| OFFICES_BY_USER | Objeto JSON de correo institucional a código de intendencia para el modo INSTITUTIONAL |
+| ADMIN_USER | Usuario administrativo |
+| ADMIN_PASSWORD_SALT | Salt aleatorio de 128 bits en hexadecimal |
+| ADMIN_PASSWORD_HASH | Hash PBKDF2 de 256 bits en hexadecimal |
+| TELEMETRY_MODE | OFF, ANONYMOUS o INSTITUTIONAL |
+| SPREADSHEET_ID | Identificador de la hoja de estadísticas |
+| INSTITUTIONAL_DOMAIN | Dominio institucional autorizado |
+| OFFICES_BY_USER | Asignación de cuentas a intendencias |
 
-Ejemplo sintético de asignación de intendencias:
+ADMIN_LOGIN_LIMIT es una propiedad interna gestionada
+por el backend para limitar intentos fallidos.
 
-~~~json
-{"inspectora@example.test":"IRE-LAMBAYEQUE"}
-~~~
+No almacenar contraseñas originales en las propiedades,
+el código fuente, archivos JSON ni el repositorio.
 
-Publica como aplicación web dentro del dominio de pruebas. Verifica que Session.getActiveUser().getEmail() devuelva el correo del usuario real con el modo de ejecución elegido. Cuando Google no entrega el correo, el servicio deniega el acceso. Conserva los permisos de la hoja y utiliza una ruta institucional que permita autenticar la sesión desde el origen del lector. El modo de ejecución y la disponibilidad de cookies dependen de la configuración de Google Workspace y del navegador. Nunca uses Session.getEffectiveUser() como identidad del visitante.
+## 4. Autenticación administrativa
 
-## Compilar y probar la integración
+El panel administrativo utiliza un usuario y contraseña.
 
-Configura LEC_API_URL con la URL HTTPS aprobada o una ruta de la misma aplicación, por ejemplo /api/lector. Si se utiliza una URL de otro origen, configura LEC_API_CREDENTIALS=include y prueba la política CORS y las redirecciones con la sesión real. Una pasarela institucional del mismo origen puede ser necesaria si el despliegue de Apps Script no admite peticiones con credenciales desde Pages.
+Configuración criptográfica:
 
-Establece LEC_TELEMETRY_MODE con el mismo valor del script. El modo institucional asigna la intendencia según la cuenta aprobada y rechaza eventos de otra intendencia. El modo anónimo produce estadísticas declaradas y las identifica como tales en el tablero. El panel administrativo siempre requiere una cuenta de ADMIN_EMAILS.
+- Algoritmo: PBKDF2-HMAC-SHA256.
+- Iteraciones: 600000.
+- Salt: 16 bytes aleatorios.
+- Hash: 32 bytes.
+- Codificación: hexadecimal en minúsculas.
+- Longitud de contraseña: 12 a 128 unidades UTF-16.
+- Longitud máxima del usuario: 100 unidades UTF-16.
 
-| Petición | Resultado esperado |
+Se recomienda una contraseña única y aleatoria
+de al menos 20 caracteres.
+
+La contraseña original no debe incorporarse al código.
+
+Las sesiones administrativas tienen una duración máxima
+de 30 minutos y pueden finalizar antes si expira la caché.
+
+El cierre de sesión revoca el token correspondiente.
+
+El cambio del usuario, salt o hash invalida las sesiones
+administrativas asociadas a la configuración anterior.
+
+El backend limita globalmente los intentos fallidos
+de autenticación a diez dentro de una ventana de diez minutos.
+
+## 5. Modos de estadísticas
+
+OFF:
+
+- Deshabilita el registro de estadísticas.
+- El Dashboard no consulta los registros.
+
+ANONYMOUS:
+
+- Registra métricas declaradas por el cliente.
+- No verifica la identidad institucional del visitante.
+- No debe interpretarse como evidencia de identidad.
+
+INSTITUTIONAL:
+
+- Requiere identidad válida de Google Workspace.
+- Verifica el dominio y la intendencia autorizada.
+- Utiliza sesiones independientes de la sesión administrativa.
+
+Ejemplo sintetico de OFFICES_BY_USER:
+
+    {"inspectora@example.test":"IRE-LAMBAYEQUE"}
+
+No utilizar Session.getEffectiveUser() como identidad
+del visitante.
+
+## 6. Instalación en Google Apps Script
+
+1. Abrir el proyecto vinculado a la hoja de estadísticas.
+2. Incorporar el contenido actualizado de Code.gs.
+3. Incorporar Seguridad.gs como archivo independiente.
+4. Configurar las propiedades de la secuencia de comandos.
+5. Ejecutar inicializar cuando corresponda preparar la hoja.
+6. Verificar los permisos y la configuración del despliegue.
+7. Actualizar la implementación de la aplicación web.
+8. Realizar las pruebas de integración.
+
+Conservar las hojas historicas existentes.
+
+No cambiar el modo de estadísticas sin autorización.
+
+## 7. Configuración del frontend
+
+Configurar la URL HTTPS autorizada del backend.
+
+Variables de configuración:
+
+- LEC_API_URL
+- LEC_API_CREDENTIALS
+- LEC_TELEMETRY_MODE
+
+El modo de telemetría del frontend debe coincidir
+con el modo configurado en Google Apps Script.
+
+La disponibilidad de cookies y la autenticación
+institucional dependen del despliegue y del navegador.
+
+Puede requerirse una pasarela institucional del mismo
+origen cuando la integración entre orígenes no sea viable.
+
+No incluir credenciales administrativas en
+lector.config.json ni en archivos publicados.
+
+## 8. API
+
+| Petición | Función |
 | --- | --- |
 | GET | Estado del servicio y versión de API |
-| POST, accion LOGIN | Token temporal para el panel de la cuenta autorizada |
-| POST, accion DASHBOARD con token | Agregados del modo activo y últimos 50 eventos |
-| POST, accion LOGOUT con token | Revocación de la sesión administrativa |
-| POST, accion TELEMETRY_SESSION | Token temporal para registrar eventos institucionales |
-| POST, evento | Confirmación, duplicado, rechazo o límite de frecuencia |
+| POST LOGIN | Autenticación con usuario y contraseña |
+| POST DASHBOARD | Consulta mediante token administrativo |
+| POST LOGOUT | Revocación del token |
+| POST TELEMETRY_SESSION | Sesión de telemetría institucional |
+| POST evento | Registro controlado de estadísticas |
 
-El cuerpo se envía como JSON con Content-Type text/plain;charset=UTF-8. El servidor espera que la cuenta de Google validada siga activa al utilizar un token institucional. Las contraseñas ADMIN_USER y ADMIN_PASSWORD de la versión anterior ya no se utilizan.
+Las solicitudes POST utilizan JSON con Content-Type:
 
-El panel limita la lectura a los últimos 5 000 eventos y separa los tipos de procedencia. Comprueba los duplicados recientes en la hoja y utiliza una caché temporal. Las métricas no guardan textos, archivos, DNI, RUC ni correos. Define con el responsable de datos la retención de Eventos_v3 y valida la capacidad con el volumen real.
+    text/plain;charset=UTF-8
 
-Antes de habilitar el servicio, prueba desde el sitio de ensayo el acceso con cuenta autorizada, el rechazo de una cuenta sin acceso, el registro, la revocación, la caída temporal del servidor y el funcionamiento local del lector. Las pruebas automatizadas utilizan una sesión y una hoja simuladas.
+Las solicitudes administrativas deben utilizar
+únicamente los campos admitidos por cada operación.
 
-Referencias:
+No registrar contraseñas ni tokens en consola.
 
-- [Aplicaciones web de Apps Script](https://developers.google.com/apps-script/guides/web)
-- [Identidad del usuario activo en Apps Script](https://developers.google.com/apps-script/reference/base/session)
+## 9. Estadísticas y privacidad
+
+El registro de estadísticas utiliza siete columnas.
+
+El Dashboard consulta hasta los últimos 5000 eventos
+y muestra los últimos 50 registros.
+
+Se aplican controles de validación, frecuencia,
+deduplicación y caché temporal.
+
+Las estadísticas no almacenan archivos originales,
+textos de reportes, DNI, RUC ni correos personales.
+
+La política de retención debe ser definida por
+el responsable institucional de los datos.
+
+## 10. Validaciones
+
+Ejecutar localmente:
+
+    npm test
+    npm run test:browser
+    npm audit
+    npm audit --omit=dev
+
+Antes de habilitar una nueva implementación:
+
+- Comprobar el acceso administrativo autorizado.
+- Comprobar el rechazo de credenciales incorrectas.
+- Verificar el cierre de sesión.
+- Verificar la invalidación de sesiones anteriores.
+- Comprobar el funcionamiento del Dashboard.
+- Verificar el registro de estadísticas.
+- Verificar el funcionamiento local sin conexión al backend.
+
+Las pruebas locales no sustituyen las pruebas
+de integración con Google Apps Script.
+
+## 11. Referencias
+
+- https://developers.google.com/apps-script/guides/web
+- https://developers.google.com/apps-script/reference/base/session
+- https://developers.google.com/apps-script/guides/properties

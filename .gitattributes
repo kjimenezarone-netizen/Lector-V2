@@ -1,1 +1,26 @@
+
+# Codigo fuente y configuracion: saltos de linea LF
+*.js    text eol=lf
+*.cjs   text eol=lf
+*.css   text eol=lf
+*.html  text eol=lf
+*.json  text eol=lf
+*.gs    text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf
+.gitattributes text eol=lf
+.gitignore     text eol=lf
+
+# Conservar los archivos TXT originales de prueba
 muestras/*.txt -text whitespace=cr-at-eol,-blank-at-eol
+
+# Archivos binarios
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.ico   binary
+*.zip   binary
+*.xlsx  binary
+*.xls   binary
+*.pdf   binary

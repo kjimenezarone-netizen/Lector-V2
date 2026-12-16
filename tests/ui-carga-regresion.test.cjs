@@ -66,7 +66,12 @@ test('RUC: flujo simplificado de tres pasos y descarga directa sin previsualizac
     assert.match(ruc, /Descargar Excel/);
     assert.match(js, /RucModel\.exportForView\(model, filtered, query, mode\)/);
     const select = ruc.slice(ruc.indexOf('<select id="ruc-filter"'),ruc.indexOf('</select>',ruc.indexOf('<select id="ruc-filter"')));
-    assert.ok(ruc.indexOf('id="ruc-download"') < ruc.indexOf('id="ruc-search"'));
+    const searchPosition = ruc.indexOf('id="ruc-search"');
+    const downloadPosition = ruc.indexOf('id="ruc-download"');
+
+    assert.ok(searchPosition >= 0, 'Debe existir el buscador de RUC');
+    assert.ok(downloadPosition >= 0, 'Debe existir el botón de descarga');
+    assert.ok(searchPosition < downloadPosition, 'La descarga debe estar después de los filtros');
     assert.match(select, /value="all"/);
     assert.match(select, /value="repeated"/);
     assert.doesNotMatch(select, /value="selected"|value="differences"/);
