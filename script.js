@@ -846,7 +846,7 @@ const Dashboard = {
             tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-6 text-center text-gray-400">Sin actividad registrada</td></tr>';
             return;
         }
-        tbody.innerHTML = registros.map((r, i) => {
+        tbody.innerHTML = registros.slice(0, 20).map((r, i) => {
             const actions = {
                 'VISUALIZACIÓN': ['text-blue-700 bg-blue-50', 'Visualización'],
                 DESCARGAR_EXCEL: ['text-green-700 bg-green-50', 'Descarga Excel'],

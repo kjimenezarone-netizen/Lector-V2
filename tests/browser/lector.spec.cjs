@@ -1181,3 +1181,31 @@ test('Dashboard valida indicadores, empates, ausencia de datos y errores de cons
 
     expect(errors).toEqual([]);
 });
+
+test('Dashboard muestra como máximo las 20 actividades recientes', async ({ page }) => {
+
+    await page.evaluate(() => {
+        const registros = Array.from(
+            { length: 44 },
+            (_, i) => ({
+                fecha: '22/12/2026 11:00:00',
+                intendencia: 'IRE-ANCASH',
+                accion: 'VISUALIZACIÓN'
+            })
+        );
+
+        Dashboard.renderAuditLog(registros);
+    });
+
+    const filas = page.locator('#audit-tbody tr.audit-row');
+
+    await expect(filas).toHaveCount(20);
+
+    await expect(
+        filas.first().locator('td').first()
+    ).toHaveText('44');
+
+    await expect(
+        filas.last().locator('td').first()
+    ).toHaveText('25');
+});

@@ -1,7 +1,7 @@
 {
   "version": "3.3.2",
-  "revision": "ad25bb1-local",
-  "assets": "8c4b31a305b4df4b",
+  "revision": "acafccb-local",
+  "assets": "6463332c833f2588",
   "sha256": {
     "report-schema.js": "ff9afda178c0fa1e675b919b9bf61db1697562e807cb92bc64377157e33a0a6b",
     "file-parser.js": "f887275f63893dbf42a4f7a3bcc14318785643f6511a9068aa730517153d1ba8",
@@ -14,7 +14,7 @@
     "export-file.js": "d59fe609dd68e4b4b768cf859ce8da7d59a3268b8ce36edcb04ff204aa8449ea",
     "export-worker.js": "da69c21a76c44b872d2c3b04004a5368dc23a84c9ded20ea968e0f89951684d6",
     "workbook.js": "df1781933dd4fbefb5366b98a9fdc9c4a90f2a40d26ba701cf487841b982184a",
-    "script.js": "6db64b059a8f717aef5b99acb4685a747b56acba8e9262d1cf61d6899e89cfa4",
+    "script.js": "0d01a889d0e7016bce7d1649476eca30c3fc9c6151e329609c89e29cc7b63a59",
     "ruc.js": "7c13461550a72c7020ea52790a6005c6e0a92956be2d033b71109b7f7f6e22f8",
     "sheets-api.js": "f6c24f22d1954c481c02b79e44867e0a997444faf7677428a938cc3916f03791",
     "style.css": "b9b0973aef9517c71dadc5375da689f782e0f73f9f18d09cb9e63930173ea4bd",
@@ -25,7 +25,7 @@
     "html2pdf.bundle.min.js": "9563c45f032179c73454293a649929e60fc24c05a326e8ab2811cfa8f25c3607",
     "tailwind.css": "64a01de8c4d2bac74e4c40fc0fad464c79771dee84aa34096a00ccbe8a4193c4",
     "exceljs.min.js": "d963a123d602354d29d853c1b29822ba17d550f1d8c61df37ea97ac97d39f955",
-    "config.js": "2e12254f57df68717cad662176f90f137438aa5ca075a6b15b0155ec111c065b"
+    "config.js": "89715cc50136f345702f2aac2430df22e4b24f7e193535b8822ace3d5d7ba709"
   },
   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'",
   "libraries": {
