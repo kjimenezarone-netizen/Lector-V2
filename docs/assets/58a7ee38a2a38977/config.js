@@ -1,1 +1,0 @@
-const ReaderConfig = Object.freeze({ ...{"apiUrl":"","apiOrigin":null,"telemetryMode":"OFF","withCredentials":false,"revision":"v3.3.2","version":"3.3.2"}, assets: document.currentScript.src, asset(name) { return new URL(name, this.assets).href; } });
