@@ -18,6 +18,26 @@ const AppState = {
     searchDebounceTimeout: null
 };
 
+const AdminRoute = {
+    pattern: /\/login(?:\/index\.html)?\/?$/,
+
+    matches() {
+        return this.pattern.test(window.location.pathname);
+    },
+
+    clear() {
+        if (!this.matches()) return;
+
+        const url = new URL(window.location.href);
+
+        url.pathname = url.pathname.replace(this.pattern, '/');
+        url.search = '';
+        url.hash = '';
+
+        window.history.replaceState(null, '', url.href);
+    }
+};
+
 const Utils = {
     async loadPdf() {
         if (typeof html2pdf === 'function') return;
@@ -91,6 +111,13 @@ const UI = {
             if (page === pageId) button?.setAttribute('aria-current', 'page');
             else button?.removeAttribute('aria-current');
         });
+        if (
+            AppState.activePage === 'dashboard' &&
+            pageId !== 'dashboard'
+        ) {
+            AdminRoute.clear();
+        }
+
         AppState.activePage = pageId;
         document.getElementById('session-context').classList.toggle('hidden', pageId === 'dashboard');
         const target = document.getElementById(`page-${pageId}`);
@@ -110,9 +137,9 @@ const UI = {
         });
         document.getElementById('file_input').disabled = !int || AppState.trBusy;
         document.getElementById('btn_process_data').disabled = !int || AppState.trBusy;
-        document.getElementById('intendencia-help').textContent = int
-            ? 'Intendencia para la próxima carga.'
-            : 'Seleccione su intendencia para acceder a los módulos.';
+        const ayuda = document.getElementById('intendencia-help');
+        ayuda.textContent = 'Seleccione su intendencia para acceder a los módulos.';
+        ayuda.style.display = int ? 'none' : '';
         if (!int && ['procesador', 'ruc'].includes(AppState.activePage)) UI.showPage('inicio');
         const zone = document.getElementById('upload-zone');
         if (int !== "") {
@@ -597,6 +624,14 @@ const Dashboard = {
                 );
             }
 
+            if (!AdminRoute.matches()) {
+                SheetsAPI.request({
+                    accion: 'LOGOUT',
+                    token: data.token
+                }).catch(() => {});
+                return;
+            }
+
             AppState.isLoggedIn = true;
             AppState.sessionToken = data.token;
             AppState.sessionExpires = data.expires;
@@ -633,6 +668,7 @@ const Dashboard = {
         }
     },
     logout(message = 'Sesión cerrada.') {
+        AdminRoute.clear();
         const token = AppState.sessionToken;
         AppState.isLoggedIn = false;
         AppState.sessionToken = null;
@@ -855,7 +891,7 @@ const Dashboard = {
             };
             const [accionColor, accionLabel] = Object.hasOwn(actions, r.accion) ? actions[r.accion] : ['text-gray-700 bg-gray-100', 'Evento'];
             return `<tr class="audit-row border-b border-gray-100">
-                <td class="px-4 py-2 text-gray-400 font-mono">${registros.length - i}</td>
+                <td class="px-4 py-2 text-gray-400 font-mono">${i + 1}</td>
                 <td class="px-4 py-2 text-gray-600">${Utils.escapeHTML(r.fecha)}</td>
                 <td class="px-4 py-2 font-semibold text-[#003366]">${Utils.escapeHTML(r.intendencia)}</td>
                 <td class="px-4 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${accionColor}">${accionLabel}</span></td>
@@ -1117,7 +1153,7 @@ const Dashboard = {
 document.addEventListener('DOMContentLoaded', () => {
 
     // Inyección dinámica de Intendencias 
-    const intData = ["LS1TRUxFQ0NJT05BUiBJTlRFTkRFTkNJQVMtLQ==", "SVJFLUFNQVpPTkFTOklOVEVOREVOQ0lBIFJFR0lPTkFMIEFNQVpPTkFT", "SVJFLUFOQ0FTSDpJTlRFTkRFTkNJQSBSRUdJT05BTCBBTkNBU0g=", "SVJFLUFQVVJJTUFDOklOVEVOREVOQ0lBIFJFR0lPTkFMIEFQVVJJTUFD", "SVJFLUFSRVFVSVBBOklOVEVOREVOQ0lBIFJFR0lOQUwgQVJFUVVJUEE=", "SVJFLUFZQUNVQ0hPOklOVEVOREVOQ0lBIFJFR0lPTkFMIEFZQUNVQ0hP", "SVJFLUNBSkFNQVJDQTpJTlRFTkRFTkNJQSBSRUdJT05BTCBDQUpBTUFSQ0E=", "SVJFLUNBTExBTzpJTlRFTkRFTkNJQSBSRUdJT05BTCBDQUxMQU8=", "SVJFLUNVU0NPOklOVEVOREVOQ0lBIFJFR0lPTkFMIENVU0NP", "SVJFLUhVQU5DQVZFTElDQTpJTlRFTkRFTkNJQSBSRUdJT05BTCBIVUFOQ0FWRUxJQ0E=", "SVJFLUhVQU5VQ086SU5URU5ERU5DSUEgUkVHSU9OQUwgSFVBTlVDTw==", "SVJFLUlDQTpJTlRFTkRFTkNJQSBSRUdJT05BTCBJQ0E=", "SVJFLUpVTklOOklOVEVOREVOQ0lBIFJFR0lPTkFMIEpVTklO", "SVJFLUxBIExJQkVSVEFEOklOVEVOREVOQ0lBIFJFR0lPTkFMIExBIExJQkVSVEFE", "SVJFLUxBTUJBWUVRVUU6SU5URU5ERU5DSUEgUkVHSU9OQUwgTEFNQkFZRVFVRQ==", "SVJFLUxJTUE6SU5URU5ERU5DSUEgUkVHSU9OQUwgTElNQQ==", "SUxNOklOVEVOREVOQ0lBIExJTUEgTUVUUk9QT0xJVEFOQQ==", "U0RJRTpTVUJESVJFQ0NJT04gREUgSU5URVJWRU5DSU9ORVMgRVNQRUNJQUxFUw==", "SVJFLUxPUkVUTzpJTlRFTkRFTkNJQSBSRUdJT05BTCBMT1JFVE8=", "SVJFLU1BRFJFIERFIERJT1M6SU5URU5ERU5DSUEgUkVHSU9OQUwgTUFEUkUgREUgRElPUw==", "SVJFLU1PUVVFR1VBOklOVEVOREVOQ0lBIFJFR0lPTkFMIE1PUVVFR1VB", "SVJFLVBBU0NPOklOVEVOREVOQ0lBIFJFR0lPTkFMIFBBU0NP", "SVJFLVBJVVJBOklOVEVOREVOQ0lBIFJFR0lPTkFMIFBJVVJB", "SVJFLVBVTk86SU5URU5ERU5DSUEgUkVHSU9OQUwgUFVOTw==", "SVJFLVNBTiBNQVJUSU46SU5URU5ERU5DSUEgUkVHSU9OQUwgU0FOIE1BUlRJTg==", "SVJFLVRBQ05BOklOVEVOREVOQ0lBIFJFR0lPTkFMIFRBQ05B", "SVJFLVRVTUJFUzpJTlRFTkRFTkNJQSBSRUdJT05BTCBUVU1CRVM=", "SVJFLVVDQVlBTEk6SU5URU5ERU5DSUEgUkVHSU9OQUwgVUNBWUFMSQ=="];
+    const intData = ["LS1TRUxFQ0NJT05BUiBJTlRFTkRFTkNJQVMtLQ==", "SVJFLUFNQVpPTkFTOklOVEVOREVOQ0lBIFJFR0lPTkFMIEFNQVpPTkFT", "SVJFLUFOQ0FTSDpJTlRFTkRFTkNJQSBSRUdJT05BTCBBTkNBU0g=", "SVJFLUFQVVJJTUFDOklOVEVOREVOQ0lBIFJFR0lPTkFMIEFQVVJJTUFD", "SVJFLUFSRVFVSVBBOklOVEVOREVOQ0lBIFJFR0lPTkFMIEFSRVFVSVBB", "SVJFLUFZQUNVQ0hPOklOVEVOREVOQ0lBIFJFR0lPTkFMIEFZQUNVQ0hP", "SVJFLUNBSkFNQVJDQTpJTlRFTkRFTkNJQSBSRUdJT05BTCBDQUpBTUFSQ0E=", "SVJFLUNBTExBTzpJTlRFTkRFTkNJQSBSRUdJT05BTCBDQUxMQU8=", "SVJFLUNVU0NPOklOVEVOREVOQ0lBIFJFR0lPTkFMIENVU0NP", "SVJFLUhVQU5DQVZFTElDQTpJTlRFTkRFTkNJQSBSRUdJT05BTCBIVUFOQ0FWRUxJQ0E=", "SVJFLUhVQU5VQ086SU5URU5ERU5DSUEgUkVHSU9OQUwgSFVBTlVDTw==", "SVJFLUlDQTpJTlRFTkRFTkNJQSBSRUdJT05BTCBJQ0E=", "SVJFLUpVTklOOklOVEVOREVOQ0lBIFJFR0lPTkFMIEpVTklO", "SVJFLUxBIExJQkVSVEFEOklOVEVOREVOQ0lBIFJFR0lPTkFMIExBIExJQkVSVEFE", "SVJFLUxBTUJBWUVRVUU6SU5URU5ERU5DSUEgUkVHSU9OQUwgTEFNQkFZRVFVRQ==", "SVJFLUxJTUE6SU5URU5ERU5DSUEgUkVHSU9OQUwgTElNQQ==", "SUxNOklOVEVOREVOQ0lBIExJTUEgTUVUUk9QT0xJVEFOQQ==", "U0RJRTpTVUJESVJFQ0NJT04gREUgSU5URVJWRU5DSU9ORVMgRVNQRUNJQUxFUw==", "SVJFLUxPUkVUTzpJTlRFTkRFTkNJQSBSRUdJT05BTCBMT1JFVE8=", "SVJFLU1BRFJFIERFIERJT1M6SU5URU5ERU5DSUEgUkVHSU9OQUwgTUFEUkUgREUgRElPUw==", "SVJFLU1PUVVFR1VBOklOVEVOREVOQ0lBIFJFR0lPTkFMIE1PUVVFR1VB", "SVJFLVBBU0NPOklOVEVOREVOQ0lBIFJFR0lPTkFMIFBBU0NP", "SVJFLVBJVVJBOklOVEVOREVOQ0lBIFJFR0lPTkFMIFBJVVJB", "SVJFLVBVTk86SU5URU5ERU5DSUEgUkVHSU9OQUwgUFVOTw==", "SVJFLVNBTiBNQVJUSU46SU5URU5ERU5DSUEgUkVHSU9OQUwgU0FOIE1BUlRJTg==", "SVJFLVRBQ05BOklOVEVOREVOQ0lBIFJFR0lPTkFMIFRBQ05B", "SVJFLVRVTUJFUzpJTlRFTkRFTkNJQSBSRUdJT05BTCBUVU1CRVM=", "SVJFLVVDQVlBTEk6SU5URU5ERU5DSUEgUkVHSU9OQUwgVUNBWUFMSQ=="];
     const selectIntendencia = document.getElementById('intendencia');
     if (selectIntendencia) {
         intData.forEach((enc, index) => {
@@ -1141,17 +1177,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('open-tr').addEventListener('click', () => UI.showPage('procesador'));
     document.getElementById('open-ruc').addEventListener('click', () => UI.showPage('ruc'));
     document.getElementById('nav_procesador')?.addEventListener('click', () => UI.showPage('procesador'));
-    const dashboardButton = document.getElementById('nav_dashboard');
-    dashboardButton.hidden = !ReaderConfig.apiUrl;
-    dashboardButton.addEventListener('click', () => {
-        if (AppState.isLoggedIn) {
-            UI.showPage('dashboard');
-            Dashboard.renderDashboard();
-        } else {
-            document.getElementById('login-modal').classList.remove('hidden');
-            document.getElementById('login-user').focus();
-        }
-    });
+
 
     document.getElementById('tr-cancel').addEventListener('click', () => Processing.cancel('TR'));
     // Procesador
@@ -1191,7 +1217,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         document.getElementById('login-password').value = '';
         document.getElementById('login-modal').classList.add('hidden');
-        dashboardButton.focus();
+        AdminRoute.clear();
+        document.getElementById('nav_inicio').focus();
     };
 
     document.getElementById('btn_login_cancel').addEventListener('click', closeLogin);
@@ -1208,6 +1235,35 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+
+    function syncAdminRoute() {
+        const modal = document.getElementById('login-modal');
+
+        if (AdminRoute.matches()) {
+            if (
+                AppState.isLoggedIn &&
+                AppState.sessionExpires > Date.now()
+            ) {
+                modal.classList.add('hidden');
+                UI.showPage('dashboard');
+                Dashboard.renderDashboard();
+            } else {
+                modal.classList.remove('hidden');
+                document.getElementById('login-user').focus();
+            }
+            return;
+        }
+
+        modal.classList.add('hidden');
+        document.getElementById('login-password').value = '';
+
+        if (AppState.activePage === 'dashboard') {
+            Dashboard.logout();
+        }
+    }
+
+    window.addEventListener('popstate', syncAdminRoute);
+    syncAdminRoute();
 
     // actualizar drop zone
     const dropZone = document.getElementById('upload-zone');

@@ -45,7 +45,19 @@ http.createServer((req, res) => {
     } catch {
         return res.writeHead(400).end();
     }
-    const file = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+    if (pathname === '/login') {
+        return res.writeHead(302, {
+            Location: '/login/'
+        }).end();
+    }
+
+    const route = pathname === '/'
+        ? '/index.html'
+        : pathname === '/login/'
+            ? '/login/index.html'
+            : pathname;
+
+    const file = path.resolve(root, '.' + route);
     if (!file.startsWith(root + path.sep)) return res.writeHead(404).end();
     let stat;
     try {

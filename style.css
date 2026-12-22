@@ -242,7 +242,7 @@ th {
     color: #F8FAFC;
     background: rgba(0, 24, 51, 0.6);
     border: 1px solid rgba(255, 255, 255, 0.18);
-    border-left: 3px solid #38BDF8;
+border-left: 3px solid #9CA3AF;
     padding: 0.3rem 0.75rem;
     border-radius: 4px;
     max-width: 360px;
@@ -300,10 +300,16 @@ th {
 .module-card:hover { box-shadow: 0 18px 36px -14px rgba(2,28,61,0.32); transform: translateY(-3px); }
 .module-card-icon { padding: 1.75rem 2rem 0.75rem; display: flex; }
 .module-card-icon--blue { color: #003366; }
-.module-card-icon--green { color: #15803d; }
+.module-card-icon--green { color: #9CA3AF; }
 .module-card-body { padding: 0 2rem 1.25rem; flex: 1; }
 .module-card-title { font-size: 1.2rem; font-weight: 800; color: #003366; margin-bottom: 0.5rem; }
-.module-card-desc { font-size: 0.85rem; color: #475569; margin-bottom: 0.85rem; line-height: 1.55; }
+.module-card-desc {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #1F2937;
+    margin-bottom: 0.85rem;
+    line-height: 1.55;
+}
 .module-card-features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
 .module-card-features li {
     font-size: 0.78rem; color: #64748b;
@@ -365,6 +371,38 @@ th {
 }
 .btn-page:hover:not(:disabled) { background: #eaf2ff; border-color: #003366; }
 .btn-page:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Paginacion TR5/TR6 y RUC Masivo */
+#page-ruc .btn-page,
+#page-procesador .btn-page {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    font-weight: 800;
+    padding: 0.5rem 1rem;
+}
+
+/* Flechas de paginacion */
+.ruc-page-arrow,
+.tr-page-arrow {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+}
+
+/* Barra de desplazamiento RUC */
+#ruc-results-section .overflow-auto::-webkit-scrollbar {
+    height: 16px;
+    width: 14px;
+}
+
+/* Barra de desplazamiento TR5/TR6 */
+#page-procesador .overflow-auto::-webkit-scrollbar {
+    height: 16px;
+    width: 14px;
+}
 
 /* --- Nav buttons rediseño --- */
 .nav-btn {

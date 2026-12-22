@@ -235,7 +235,7 @@ test('El cierre del panel limpia consultas TR y RUC y muestra los tipos de event
         const testPassword = 'ClaveSintetica2026!';
         const testToken = 'a'.repeat(64);
 
-        document.getElementById('nav_dashboard').hidden = false;
+
 
         SheetsAPI.request = async (payload) => {
 
@@ -296,7 +296,10 @@ test('El cierre del panel limpia consultas TR y RUC y muestra los tipos de event
     });
 
     // Abrir el formulario de autenticación.
-    await page.locator('#nav_dashboard').click();
+    await page.evaluate(() => {
+        window.history.pushState(null, '', '/login/');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+    });
 
     await expect(
         page.locator('#login-modal')
@@ -1203,9 +1206,53 @@ test('Dashboard muestra como máximo las 20 actividades recientes', async ({ pag
 
     await expect(
         filas.first().locator('td').first()
-    ).toHaveText('44');
+    ).toHaveText('1');
 
     await expect(
         filas.last().locator('td').first()
-    ).toHaveText('25');
+    ).toHaveText('20');
+});
+
+
+test('Acceso administrativo exclusivo mediante URL', async ({ page }) => {
+
+    await page.goto('/');
+
+    await expect(
+        page.locator('#nav_dashboard')
+    ).toHaveCount(0);
+
+    await expect(
+        page.locator('#login-modal')
+    ).toBeHidden();
+
+    await page.goto('/login');
+
+    await expect(page).toHaveURL(/\/login\/$/);
+
+    await expect(
+        page.locator('#login-modal')
+    ).toBeVisible();
+
+    await expect(
+        page.locator('#page-dashboard')
+    ).toBeHidden();
+
+    await expect(
+        page.locator('#login-user')
+    ).toBeFocused();
+
+    await page.locator('#btn_login_cancel').click();
+
+    await expect(page).toHaveURL(
+        new URL('/', page.url()).href
+    );
+
+    await expect(
+        page.locator('#login-modal')
+    ).toBeHidden();
+
+    await expect(
+        page.locator('#page-inicio')
+    ).toBeVisible();
 });

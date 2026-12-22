@@ -223,6 +223,20 @@ async function build() {
         fs.writeFileSync(destination, bytes);
     }
     fs.writeFileSync(path.join(output, 'index.html'), index);
+
+    fs.mkdirSync(path.join(output, 'login'), {
+        recursive: true
+    });
+
+    const loginIndex = index.replaceAll(
+        'assets/' + release + '/',
+        '../assets/' + release + '/'
+    );
+
+    fs.writeFileSync(
+        path.join(output, 'login', 'index.html'),
+        loginIndex
+    );
     fs.writeFileSync(path.join(output, '.nojekyll'), '');
     fs.writeFileSync(path.join(output, 'version.json'), JSON.stringify({
         version: config.version, revision: config.revision, assets: release, sha256: digests, csp, libraries: pkg.dependencies

@@ -121,6 +121,11 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
     const status = text => { el('ruc-status').textContent = text; };
     const cell = (tag, value) => { const node = document.createElement(tag); node.textContent = value; return node; };
     function render() {
+        const hasRecords = model.records.length > 0;
+
+        el('ruc-results-section').classList.toggle('hidden', !hasRecords);
+        el('ruc-export-section').classList.toggle('hidden', !hasRecords);
+
         const query = normalizeSearch(el('ruc-search').value.trim());
         const mode = el('ruc-filter').value;
         const key = JSON.stringify([query, mode]);

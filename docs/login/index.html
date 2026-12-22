@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUNAFIL — Lector TR5/TR6 y RUC Masivo</title>
+    <link rel="icon" type="image/png" href="../assets/b0fa45fc4add87a0/img/Logotipo.png">
+    <meta name="description" content="Plataforma institucional SUNAFIL-DINI para análisis de reportes TR5/TR6 y consultas RUC masivas.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <link rel="stylesheet" href="../assets/b0fa45fc4add87a0/tailwind.css">
+    <link rel="stylesheet" href="../assets/b0fa45fc4add87a0/style.css">
+</head>
+
+<body class="bg-slate-50 min-h-screen flex flex-col">
+
+    <!-- ════════════════════════════ HEADER ════════════════════════════ -->
+    <header class="header-inst w-full px-6 py-3 flex justify-between items-center bg-white shadow-sm">
+        <div class="header-logo">
+            <img src="../assets/b0fa45fc4add87a0/img/sunafil-logo.png"
+                alt="SUNAFIL - Superintendencia Nacional de Fiscalización Laboral"
+                width="565"
+                height="117">
+        </div>
+        <nav class="flex gap-1.5 items-center">
+            <button id="nav_inicio" class="nav-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                Inicio
+            </button>
+            <button id="nav_procesador" disabled class="nav-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                TR5/TR6
+            </button>
+            <button id="nav_ruc" disabled class="nav-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                RUC Masivo
+            </button>
+        </nav>
+    </header>
+
+    <!-- ══════════════════════ BARRA DE INTENDENCIA ══════════════════════ -->
+    <section id="session-context" aria-label="Intendencia de trabajo">
+        <div class="intendencia-bar">
+            <div class="intendencia-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </div>
+            <div class="intendencia-select-wrapper">
+                <select id="intendencia" aria-describedby="intendencia-help"></select>
+            </div>
+            <p id="intendencia-help" class="intendencia-help" role="status">⚠ Seleccione su intendencia para habilitar los módulos.</p>
+        </div>
+    </section>
+
+    <!-- ════════════════════════ PÁGINA: INICIO ════════════════════════ -->
+    <main id="page-inicio" class="container mx-auto max-w-5xl pt-8 px-6 pb-12">
+        <div class="module-grid">
+            <!-- Tarjeta TR5/TR6 -->
+            <article class="module-card">
+                <div class="module-card-icon module-card-icon--blue">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                </div>
+                <div class="module-card-body">
+                    <h2 class="module-card-title">Lector TR5/TR6</h2>
+                    <p class="module-card-desc">Cargue reportes TXT de planilla y exporte a Excel con trazabilidad completa.</p>
+                </div>
+                <div class="module-card-action">
+                    <button id="open-tr" disabled class="btn-primary w-full py-3 text-white font-bold rounded-xl">Ingresar al Lector TR5/TR6</button>
+                </div>
+            </article>
+            <!-- Tarjeta RUC Masivo -->
+            <article class="module-card">
+                <div class="module-card-icon module-card-icon--green">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                    </svg>
+                </div>
+                <div class="module-card-body">
+                    <h2 class="module-card-title">Consultas RUC Masiva</h2>
+                    <p class="module-card-desc">Procesamiento, consolidación y estructuración de información empresarial obtenida mediante consultas masivas de RUC, facilitando su análisis y exportación a Excel.</p>
+                </div>
+                <div class="module-card-action">
+                    <button id="open-ruc" disabled class="btn-primary w-full py-3 text-white font-bold rounded-xl">Ingresar al RUC Masivo</button>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <!-- ══════════════════════ PÁGINA: RUC MASIVO ══════════════════════ -->
+    <main id="page-ruc" class="hidden container mx-auto max-w-5xl pt-6 px-6 pb-12">
+
+        <!-- PASO 1: Cargar ZIP -->
+        <div class="step-section">
+            <div class="step-header">
+                <span class="step-number">1</span>
+                <div>
+                    <h2 class="step-title">Cargar archivos TXT o ZIP</h2>
+                    <p class="step-subtitle">Seleccione los archivos TXT o ZIP de resultados de consultas RUC. El aplicativo no consulta SUNAT directamente. Cada carga reemplaza los resultados anteriores. Límite: 20 MB por archivo.</p>
+                </div>
+            </div>
+            <div class="card-main p-6 bg-white">
+                <div class="flex flex-wrap gap-3 items-end">
+                    <div class="flex-1 min-w-[200px]">
+                        <label for="ruc-files" class="form-label">Archivos TXT o ZIP</label>
+                        <input id="ruc-files" type="file" accept=".zip,.txt" multiple class="file-input">
+                    </div>
+                    <button id="ruc-load" class="btn-primary py-2.5 px-6 text-white font-bold rounded-xl flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                        Cargar y procesar
+                    </button>
+                    <button id="ruc-cancel" disabled class="btn-secondary py-2.5 px-4 rounded-xl">Cancelar</button>
+                </div>
+                <div class="mt-4">
+                    <p id="ruc-status" role="status" class="status-text">Seleccione archivos para comenzar.</p>
+                </div>
+                <ul id="ruc-issues" class="issues-list mt-2"></ul>
+            </div>
+        </div>
+
+        <!-- PASO 2: Explorar resultados -->
+        <div id="ruc-results-section" class="step-section mt-5 hidden">
+            <div class="step-header">
+                <span class="step-number">2</span>
+                <div>
+                    <h2 class="step-title">Explorar resultados</h2>
+                    <p class="step-subtitle">Busque, filtre y revise los registros cargados. Puede ver registros individuales o agruparlos por empresa.</p>
+                </div>
+            </div>
+            <div class="card-main bg-white overflow-hidden">
+                <div class="px-6 pt-4 pb-3 border-b">
+                    <p id="ruc-metrics" class="metrics-text font-semibold"></p>
+                </div>
+                <div class="px-6 py-4 border-b bg-gray-50 flex flex-wrap gap-3 items-end">
+                    <div>
+                        <p class="form-label">Vista</p>
+                        <div class="view-toggle-group" role="group" aria-label="Tipo de vista">
+                            <button id="ruc-view-records" class="view-toggle-btn active" type="button">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                                Registros
+                            </button>
+                            <button id="ruc-view-companies" class="view-toggle-btn" type="button">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                Empresas únicas
+                            </button>
+                        </div>
+                        <select id="ruc-view" class="sr-only" aria-hidden="true" tabindex="-1">
+                            <option value="records">Registros originales</option>
+                            <option value="companies">Empresas únicas</option>
+                        </select>
+                    </div>
+                    <div class="flex-1 min-w-[180px]">
+                        <label for="ruc-search" class="form-label">Buscar</label>
+                        <input id="ruc-search" type="text" class="form-input" placeholder="RUC, razón social, dirección…">
+                    </div>
+                    <div class="min-w-[190px]">
+                        <label for="ruc-filter" class="form-label">Mostrar</label>
+                        <select id="ruc-filter" class="form-select">
+                            <option value="all">Todos los registros</option>
+                            <option value="repeated">RUC repetidos</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="overflow-auto max-h-[520px]">
+                    <table class="ruc-table w-full text-left text-xs"><thead id="ruc-head"></thead><tbody id="ruc-body"></tbody></table>
+                </div>
+                <div class="flex gap-3 items-center px-6 py-3 border-t bg-gray-50">
+                   <button id="ruc-prev" class="btn-page">
+                    <svg class="ruc-page-arrow" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="3.5"
+                        stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="M21 12H3M10 5l-7 7 7 7"/>
+                    </svg>
+                    Anterior
+                </button>
+
+                <span id="ruc-page" class="text-xs text-gray-600 flex-1 text-center"></span>
+
+                <button id="ruc-next" class="btn-page">
+                    Siguiente
+                    <svg class="ruc-page-arrow" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="3.5"
+                        stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="M3 12h18M14 5l7 7-7 7"/>
+                    </svg>
+                </button>
+                </div>
+            </div>
+            <!-- Ficha de empresa -->
+            <section id="ruc-detail" class="hidden mt-4 card-main bg-white p-6" aria-labelledby="ruc-detail-title">
+                <div class="flex justify-between items-start mb-4 gap-4">
+                    <h3 id="ruc-detail-title" tabindex="-1" class="text-lg font-bold text-[#003366]"></h3>
+                    <button id="ruc-detail-close" class="btn-ghost text-sm flex-shrink-0">✕ Cerrar ficha</button>
+                </div>
+                <p class="text-xs text-gray-500 mb-4">Los valores diferentes se muestran con sus fuentes; no se elige un valor principal automáticamente.</p>
+                <div id="ruc-detail-content" class="overflow-auto"></div>
+            </section>
+        </div>
+
+        <!-- PASO 3: Descargar Excel directamente -->
+        <div id="ruc-export-section" class="step-section mt-5 hidden">
+            <div class="step-header">
+                <span class="step-number">3</span>
+                <div>
+                    <h2 class="step-title">Descargar Excel</h2>
+                    <p class="step-subtitle">Descargue todos los registros originales o los resultados filtrados de la sección 2, sin pasos adicionales.</p>
+                </div>
+            </div>
+            <div class="card-main p-6 bg-white">
+                <div class="flex flex-wrap gap-4 items-center justify-between">
+                    <p id="ruc-export-hint" class="text-sm text-gray-600 flex-1 min-w-[220px]" role="status">
+                        Cargue archivos TXT o ZIP para habilitar la descarga.
+                    </p>
+                    <button type="button" id="ruc-download" disabled aria-describedby="ruc-export-hint" class="btn-excel py-2.5 px-6 text-white font-bold rounded-xl flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M5 17v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></svg>
+                        Descargar
+                    </button>
+                    <button type="button" id="ruc-export-cancel" disabled class="btn-secondary">Cancelar generación</button>
+                    <p class="text-sm w-full" id="ruc-export-status" role="status"></p>
+                </div>
+                <p class="text-xs text-gray-500 mt-3">Se preservan las columnas, los valores y las filas originales, así como la trazabilidad de cada archivo.</p>
+                <div class="tr-finish-bar">
+                    <p>¿Terminó la consulta? Los resultados solo se borrarán cuando usted lo confirme.</p>
+                    <button type="button" id="ruc-reset-all" disabled class="btn-secondary tr-reset-action">Finalizar consulta y limpiar todo</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ══════════════════════ PÁGINA: TR5/TR6 ══════════════════════ -->
+    <main id="page-procesador" class="hidden container mx-auto max-w-7xl pt-6 px-4 sm:px-6">
+
+        <!-- PASO 1: Cargar reporte -->
+        <div class="step-section">
+            <div class="step-header">
+                <span class="step-number">1</span>
+                <div>
+                    <h2 class="step-title">Cargar reporte TR</h2>
+                    <p class="step-subtitle">Seleccione un TR5, un TR6 o ambos de la misma empresa.</p>
+                </div>
+            </div>
+            <div class="card-main p-6 bg-white">
+                <div id="upload-zone" class="opacity-30 pointer-events-none border-2 border-dashed border-gray-300 rounded-2xl p-10 text-center transition-all duration-300">
+                    <input id="file_input" type="file" accept=".txt" multiple class="hidden">
+                    <label for="file_input" id="drop-label" class="flex flex-col items-center justify-center w-full min-h-[110px] cursor-pointer rounded-2xl hover:bg-slate-50 transition relative">
+                        <div id="label-content-default" class="flex flex-col items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                            </svg>
+                            <p id="file_label" class="text-gray-500 font-semibold">Haga clic aquí o arrastre su archivo TXT</p>
+                            <p class="text-xs text-gray-400">Puede seleccionar un TR5 y un TR6 de la misma empresa</p>
+                        </div>
+                        <div id="file-info-container" class="hidden flex-col items-center gap-3 animate-fade-in w-full">
+                            <!-- Tarjetas individuales por archivo cargado -->
+                            <div id="file-cards" class="flex flex-wrap gap-3 justify-center w-full"></div>
+                            <p id="file_status" class="text-xs font-bold text-slate-700 bg-slate-100 px-4 py-1.5 rounded-full border border-slate-200"></p>
+                            <button type="button" id="btn_clear_file" class="flex items-center gap-1.5 bg-red-50 text-red-600 border border-red-200 px-3.5 py-1.5 rounded-full text-xs font-bold hover:bg-red-100 transition mt-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                                Quitar archivo(s)
+                            </button>
+                        </div>
+                    </label>
+                </div>
+                <div class="mt-5">
+                    <button id="btn_process_data" class="btn-primary w-full py-3.5 text-white font-bold rounded-xl shadow flex items-center justify-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                        Procesar y visualizar datos
+                    </button>
+                </div>
+                <div class="flex items-center gap-3 mt-4">
+                    <div id="loader" class="loader"></div>
+                    <p id="tr-processing-status" role="status" class="status-text flex-1"></p>
+                    <button id="tr-cancel" disabled class="btn-ghost text-sm">Cancelar</button>
+                    <button type="button" id="tr-reset-all" disabled class="btn-ghost text-sm tr-reset-action">Limpiar todo</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PASOS 2, 3 y 4: Resultados (ocultos hasta cargar) -->
+        <section id="preview_section" class="hidden animate-fade-in mt-5 pb-12 space-y-5">
+
+            <!-- PASO 2: Registros originales -->
+            <section class="step-section">
+                <div class="step-header">
+                    <span class="step-number">2</span>
+                    <div>
+                        <h2 class="step-title">Registros originales del reporte</h2>
+                        <p class="step-subtitle">Revise las filas originales sin modificar datos. La búsqueda de esta tabla es solo de consulta; para filtrar y exportar trabajadores utilice el paso 3.</p>
+                    </div>
+                </div>
+                <div class="flex justify-center items-center my-3">
+                    <div class="w-full max-w-sm text-center">
+                        <label for="tr-source-select" class="form-label text-xs font-bold uppercase tracking-wider text-slate-600 mb-1 block">Reporte</label>
+                        <select id="tr-source-select" class="form-select text-xs py-1.5 px-3 rounded-lg border-gray-300 w-full text-center font-medium shadow-sm bg-white"></select>
+                    </div>
+                </div>
+                <div id="company_container" class="hidden card-main bg-blue-50/40 p-5 mb-3 border border-blue-100">
+                    <h4 class="text-[#003366] font-bold text-sm mb-3 uppercase">Resumen de la Entidad</h4>
+                    <div id="company_list" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[12px] uppercase font-bold"></div>
+                </div>
+                <details id="tr-charts-details" class="mb-3 tr-optional-details">
+                    <summary class="step-export-summary text-sm">Ver gráficos de distribución (opcional)</summary>
+                <div id="file_metrics_container" class="hidden grid grid-cols-1 md:grid-cols-2 gap-5 mb-3">
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center">
+                        <h4 class="text-[#003366] text-xs font-bold uppercase mb-3 text-center">Distribución por Tipo de Doc.</h4>
+                        <div style="width:100%;max-width:300px;height:200px;"><canvas id="chart-file-tipo"></canvas></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center">
+                        <h4 class="text-[#003366] text-xs font-bold uppercase mb-3 text-center">Ocupaciones (Top 5)</h4>
+                        <div style="width:100%;max-width:300px;height:200px;"><canvas id="chart-file-ocup"></canvas></div>
+                    </div>
+                </div>
+                </details>
+                <div class="card-main overflow-hidden bg-white">
+                    <div class="px-4 py-3 border-b bg-gray-50 flex flex-wrap gap-3 items-end">
+                        <h3 class="font-bold text-[#003366] text-xs uppercase w-full">Registros detectados</h3>
+                        <div class="flex-1 min-w-[150px]">
+                            <label for="search_box" class="form-label">Buscar en registros</label>
+                            <input type="text" id="search_box" placeholder="Buscar…" class="form-input">
+                        </div>
+
+                    </div>
+                    <div class="overflow-x-auto overflow-y-auto max-h-[540px] border border-gray-100 rounded-lg">
+                        <table class="w-full text-left text-[11px] tracking-tight uppercase whitespace-nowrap" id="data_table">
+                            <thead class="bg-gray-100 sticky top-0 z-10"><tr id="table_head" class="text-[#003366]"></tr></thead>
+                            <tbody id="table_body" class="divide-y divide-gray-100 text-gray-600"></tbody>
+                        </table>
+                    </div>
+                    <div id="pagination_container" class="hidden flex justify-between items-center px-5 py-3 border-t bg-gray-50 text-xs font-semibold text-[#003366]">
+                        <span id="page_info">Mostrando 0 - 0 de 0 registros</span>
+                        <div class="flex gap-2">
+                            <button class="btn-page" id="btn_prev">
+                                <svg class="tr-page-arrow" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2.8"
+                                    stroke-linecap="round" stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <path d="M21 12H3M10 5l-7 7 7 7"/>
+                                </svg>
+                                Anterior
+                            </button>
+
+                            <button class="btn-page" id="btn_next">
+                                Siguiente
+                                <svg class="tr-page-arrow" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2.8"
+                                    stroke-linecap="round" stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <path d="M3 12h18M14 5l7 7-7 7"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- PASO 3: Trabajadores -->
+            <section id="tr-people" class="hidden step-section">
+                <div class="step-header flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <span class="step-number">3</span>
+                        <div>
+                            <h2 class="step-title">Trabajadores y Cruce Inspectivo TR5 / TR6</h2>
+                            <p id="tr-person-summary" role="status" class="step-subtitle"></p>
+                        </div>
+                    </div>
+                    <div>
+                        <button id="tr-direct-download-excel" class="btn-excel py-2.5 px-5 text-white font-bold rounded-xl flex items-center gap-2 shadow-sm hover:shadow transition-all">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <span>Ir al centro de exportación</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tarjetas de Hallazgos Automáticos de 1 Clic -->
+                <div id="tr-quick-findings" class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4">
+                    <button type="button" data-filter="all" class="quick-finding-card active">
+                        <span class="qf-icon">👥</span>
+                        <div class="qf-info">
+                            <span class="qf-count" id="qf-total">0</span>
+                            <span class="qf-label">Total trabajadores</span>
+                        </div>
+                    </button>
+                    <button type="button" data-filter="multiple" class="quick-finding-card highlight-amber">
+                        <span class="qf-icon">🔁</span>
+                        <div class="qf-info">
+                            <span class="qf-count" id="qf-multiple">0</span>
+                            <span class="qf-label">Múltiples registros</span>
+                        </div>
+                    </button>
+                    <button type="button" data-filter="no_cuspp" class="quick-finding-card highlight-orange">
+                        <span class="qf-icon">⚠️</span>
+                        <div class="qf-info">
+                            <span class="qf-count" id="qf-no-cuspp">0</span>
+                            <span class="qf-label">CUSPP no registrado</span>
+                        </div>
+                    </button>
+                    <button type="button" data-filter="no_sctr" class="quick-finding-card highlight-red">
+                        <span class="qf-icon">🛡️</span>
+                        <div class="qf-info">
+                            <span class="qf-count" id="qf-no-sctr">0</span>
+                            <span class="qf-label">SCTR salud sin marca</span>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="card-main bg-white overflow-hidden">
+                    <!-- Filtros del cruce: se aplican a trabajadores y a la exportación filtrada. -->
+                    <div class="tr-cross-filters px-6 py-5 border-b bg-gray-50">
+                        <div class="flex flex-wrap items-end gap-3">
+                            <div class="flex-1 min-w-[210px]">
+                                <label for="tr-person-search" class="form-label">Buscar trabajador</label>
+                                <input id="tr-person-search" type="search" class="form-input" autocomplete="off" placeholder="Apellido, nombre, DNI, oficio…">
+                            </div>
+                            <div class="min-w-[165px] flex-1">
+                                <label for="tr-worker-type" class="form-label">Tipo de documento</label>
+                                <select id="tr-worker-type" class="form-select">
+                                    <option value="">Todos los tipos</option>
+                                </select>
+                            </div>
+                            <div class="min-w-[200px] flex-1">
+                                <label for="tr-worker-occupation" class="form-label">Oficio u ocupación</label>
+                                <select id="tr-worker-occupation" class="form-select">
+                                    <option value="">Todas las ocupaciones</option>
+                                </select>
+                            </div>
+                            <div class="min-w-[170px] flex-1">
+                                <label for="tr-person-filter" class="form-label">Presencia o condición</label>
+                                <select id="tr-person-filter" class="form-select">
+                                    <option value="all">Todos los trabajadores</option>
+                                    <option value="En ambos">En ambos reportes</option>
+                                    <option value="Solo TR5">Solo TR5</option>
+                                    <option value="Solo TR6">Solo TR6</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap justify-between gap-3 items-center mt-4">
+                            <p class="text-xs text-gray-600 flex-1" id="tr-cross-filter-summary" role="status" aria-live="polite">Seleccione un reporte para consultar trabajadores.</p>
+                            <button id="tr-cross-filter-clear" type="button" class="btn-ghost text-xs">Limpiar filtros del cruce</button>
+                            <button id="tr-export-current-filter" type="button" disabled class="btn-excel text-xs py-2.5 px-4 text-white font-semibold rounded-lg">Preparar Excel filtrado</button>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 mt-3">
+                            <button id="tr-select-filtered" type="button" class="btn-ghost text-xs">Seleccionar trabajadores encontrados</button>
+                            <button id="tr-clear-selection" type="button" class="btn-ghost text-xs">Limpiar selección</button>
+                        </div>
+                    </div>
+                    <div class="px-6 py-2 border-b">
+                        <p id="tr-selection-count" role="status" class="text-xs text-gray-500"></p>
+                    </div>
+                    <!-- Filtros avanzados colapsados -->
+                    <details class="border-b">
+                        <summary class="px-6 py-3 text-sm font-semibold text-gray-600 cursor-pointer hover:bg-gray-50 flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                            Filtros avanzados por columna
+                        </summary>
+                        <div class="px-6 pb-5 pt-4">
+                            <h4 id="tr-filter-title" class="sr-only">Filtros avanzados</h4>
+                            <div class="flex flex-wrap gap-3 items-end">
+                                <div class="min-w-[200px] flex-1">
+                                    <label for="tr-filter-field" class="form-label">Campo a filtrar</label>
+                                    <select id="tr-filter-field" class="form-select"></select>
+                                </div>
+                                <div class="min-w-[160px]">
+                                    <label for="tr-filter-operator" class="form-label">Condición</label>
+                                    <select id="tr-filter-operator" class="form-select">
+                                        <option value="contains">Contiene</option>
+                                        <option value="equals">Igual a</option>
+                                        <option value="notEquals">Distinto de</option>
+                                        <option value="starts">Empieza por</option>
+                                        <option value="empty">Está vacío</option>
+                                        <option value="notEmpty">Tiene información</option>
+                                        <option value="dateEquals">Fecha igual a</option>
+                                        <option value="from">Fecha desde</option>
+                                        <option value="to">Fecha hasta</option>
+                                        <option value="between">Fecha entre</option>
+                                    </select>
+                                </div>
+                                <div id="tr-filter-value-wrap" class="min-w-[140px]">
+                                    <label for="tr-filter-value" class="form-label">Valor</label>
+                                    <input id="tr-filter-value" type="text" class="form-input" placeholder="Ej: PEON, 01/01/2025…">
+                                </div>
+                                <div id="tr-filter-end-wrap" class="min-w-[140px] hidden">
+                                    <label for="tr-filter-end" class="form-label">Hasta</label>
+                                    <input id="tr-filter-end" type="date" disabled class="form-input">
+                                </div>
+                                <div class="flex gap-2">
+                                    <button id="tr-filter-add" class="btn-primary text-sm py-2 px-4 rounded-lg">Agregar filtro</button>
+                                    <button id="tr-filter-clear" class="btn-ghost text-sm">Limpiar todo</button>
+                                </div>
+                            </div>
+                            <p id="tr-filter-count" role="status" class="text-xs font-semibold text-[#003366] mt-3"></p>
+                            <ul id="tr-active-filters" class="filter-chips mt-2"></ul>
+                        </div>
+                    </details>
+                    <!-- Tabla de trabajadores -->
+                    <div class="overflow-auto max-h-[480px]">
+                        <table class="ruc-table text-xs w-full">
+                            <thead>
+                                <tr>
+                                    <th class="text-center" style="width: 50px;">N°</th><th class="text-center" style="width: 60px;">Sel.</th><th>Tipo documento</th><th>Número</th><th>Nombres registrados</th><th>TR5</th><th>TR6</th><th>Presencia</th><th>Observaciones</th><th>Ficha</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tr-person-body"></tbody>
+                        </table>
+                    </div>
+                    <div class="flex gap-3 items-center px-6 py-3 border-t bg-gray-50">
+                        <button id="tr-person-prev" class="btn-page">
+                            <svg class="tr-page-arrow" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2.8"
+                                stroke-linecap="round" stroke-linejoin="round"
+                                aria-hidden="true">
+                                <path d="M21 12H3M10 5l-7 7 7 7"/>
+                            </svg>
+                            Anterior
+                        </button>
+                        <span id="tr-person-page" class="text-xs text-gray-600 flex-1 text-center"></span>
+                        <button id="tr-person-next" class="btn-page">
+                            Siguiente
+                            <svg class="tr-page-arrow" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2.8"
+                                stroke-linecap="round" stroke-linejoin="round"
+                                aria-hidden="true">
+                                <path d="M3 12h18M14 5l7 7-7 7"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="tr-person-detail" class="overflow-auto px-6 pb-4"></div>
+                </div>
+            </section>
+
+            <!-- PASO 4: Centro de exportación -->
+            <section id="tr-export-center" class="step-section">
+                <div class="step-header">
+                    <span class="step-number">4</span>
+                    <div>
+                        <h2 class="step-title">Preparar y descargar Excel</h2>
+                        <p class="step-subtitle">Descargue todos los registros, los resultados filtrados, su selección o la ficha abierta.</p>
+                    </div>
+                </div>
+                <details id="tr-export-details" class="tr-export-accordion" open>
+                    <summary class="step-export-summary">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        Opciones de exportación · expandir o contraer
+                    </summary>
+                    <div class="card-main bg-white p-6 mt-2" aria-labelledby="tr-export-title">
+                        <h4 id="tr-export-title" class="font-bold text-[#003366] mb-2">Prepare el archivo Excel para su informe</h4>
+                        <p id="tr-export-dataset-info" class="tr-export-facts" role="status"></p>
+                        <div class="flex flex-wrap gap-4 items-end">
+                            <div class="flex-1 min-w-[220px]">
+                                <label for="tr-export-scope" class="form-label">Contenido del archivo Excel</label>
+                                <select id="tr-export-scope" class="form-select">
+                                    <option value="all">Archivo completo · todos los trabajadores y registros</option>
+                                    <option value="filtered" id="tr-scope-filtered" class="hidden">Resultados del filtro aplicado</option>
+                                    <option value="selected" id="tr-scope-selected" class="hidden">Trabajadores seleccionados</option>
+                                    <option value="individual" id="tr-scope-individual" class="hidden">Solo trabajador de la ficha abierta</option>
+                                </select>
+                            </div>
+                            <button id="tr-export-download" type="button" disabled aria-describedby="tr-export-hint" class="btn-excel py-2.5 px-6 text-white font-bold rounded-xl flex items-center gap-2 shadow-sm hover:shadow transition-all">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span id="tr-export-download-label">Descargar archivo completo</span>
+                            </button>
+                        </div>
+                        <p id="tr-export-hint" class="text-xs text-gray-500 mt-3">Se exportará el archivo completo con todas las filas y columnas originales.</p>
+                        <p class="text-sm mt-2" id="tr-export-status" role="status"></p>
+                    </div>
+                </details>
+
+                <div class="tr-finish-bar">
+                    <p>¿Ya terminó la consulta? Limpiar todo borra los resultados de esta pantalla, no los TXT originales.</p>
+                    <button type="button" id="tr-reset-all-bottom" disabled class="btn-secondary tr-reset-action">Finalizar consulta y limpiar todo</button>
+                </div>
+            </section>
+
+        </section>
+    </main>
+
+    <!-- ══════════════════════ PÁGINA: DASHBOARD ══════════════════════ -->
+    <main id="page-dashboard" class="hidden container mx-auto max-w-6xl pt-10 px-6">
+        <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+            <h2 class="text-3xl font-bold text-[#003366]">Análisis de Actividad</h2>
+            <div class="flex flex-wrap items-center gap-4 p-4 bg-white rounded-xl shadow-sm border border-gray-100 my-6">
+                <button id="btn_report_pdf" disabled class="flex-1 min-w-[180px] bg-red-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-red-700 transition-all duration-300 shadow-sm flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    REPORTE PDF
+                </button>
+                <button disabled title="Acceda desde Google Drive con su cuenta institucional" class="flex-1 min-w-[180px] bg-green-700 text-white px-5 py-2.5 rounded-lg font-bold opacity-60 cursor-not-allowed flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    VER EN DRIVE (acceso interno)
+                </button>
+                <button id="btn_logout" class="px-5 py-2.5 border-2 border-gray-200 text-gray-500 font-bold rounded-lg hover:bg-gray-50 hover:border-gray-300 hover:text-gray-700 transition-all duration-200 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    SALIR
+                </button>
+                <div id="contenedor-pdf-temporal" style="display: none;"></div>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-xl shadow-sm border-l-8 border-blue-800 flex flex-col justify-between">
+                <h4 class="text-gray-500 text-xs font-bold uppercase">Total Vistas</h4>
+                <p id="stat-total-vis" class="text-4xl font-black text-blue-900 mt-2">0</p>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border-l-8 border-green-600 flex flex-col justify-between">
+                <h4 class="text-gray-500 text-xs font-bold uppercase">Total Descargas</h4>
+                <p id="stat-total-desc" class="text-4xl font-black text-green-700 mt-2">0</p>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border-l-8 border-purple-600 flex flex-col justify-between relative group">
+                <h4 class="text-gray-500 text-xs font-bold uppercase">Crecim. Mensual</h4>
+                <div class="flex items-center gap-2 mt-2">
+                    <p id="stat-growth" class="text-3xl font-black text-gray-400">N/A</p>
+                    <span id="stat-growth-icon" class="hidden text-sm font-bold px-2 py-1 rounded-full"></span>
+                </div>
+                <p id="dashboard-scope" class="text-xs text-gray-600 mt-2" role="status"></p>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border-l-8 border-red-600 flex flex-col justify-between">
+                <h4 class="text-gray-400 text-xs font-bold uppercase">Sede Líder</h4>
+                <p id="stat-top-sede" class="text-xl font-bold text-gray-700 mt-2 leading-tight">---</p>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-1 gap-8">
+            <div class="bg-white p-6 rounded-xl shadow-md overflow-x-auto">
+                <h4 class="text-[#003366] text-sm font-bold mb-4 uppercase">Visualizaciones por Intendencia</h4>
+                <div style="min-width: 600px; height: 300px;"><canvas id="chart-vis"></canvas></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md overflow-x-auto">
+                <h4 class="text-[#003366] text-sm font-bold mb-4 uppercase">Descargas por Intendencia</h4>
+                <div style="min-width: 600px; height: 300px;"><canvas id="chart-desc"></canvas></div>
+            </div>
+        </div>
+        <div id="audit-log-section" class="bg-white rounded-xl shadow-md p-6 mt-6 mb-8">
+            <h4 class="text-[#003366] text-sm font-bold mb-4 uppercase flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                Últimas 20 Actividades
+            </h4>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs" id="audit-table">
+                    <thead>
+                        <tr class="bg-gray-50 text-[#003366] uppercase">
+                            <th class="px-4 py-2 text-left font-bold">Nro</th>
+                            <th class="px-4 py-2 text-left font-bold">Fecha y Hora</th>
+                            <th class="px-4 py-2 text-left font-bold">Intendencia</th>
+                            <th class="px-4 py-2 text-left font-bold">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="audit-tbody">
+                        <tr><td colspan="4" class="px-4 py-6 text-center text-gray-400">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal de login -->
+
+    <div id="login-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="login-title"
+        class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-sm">
+
+            <h3 id="login-title"
+                class="text-xl font-bold mb-3 text-center text-[#003366]">
+                Acceso administrativo
+            </h3>
+
+            <p class="text-sm text-gray-500 text-center mb-6">
+                Ingrese sus credenciales para acceder al panel de estadísticas.
+            </p>
+
+            <div class="mb-4">
+                <label for="login-user"
+                    class="block text-sm font-bold text-gray-700 mb-2">
+                    Usuario
+                </label>
+
+                <input type="text"
+                    id="login-user"
+                    autocomplete="username"
+                    maxlength="100"
+                    placeholder="Ingrese su usuario"
+                    class="w-full border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-[#003366]">
+            </div>
+
+            <div class="mb-6">
+                <label for="login-password"
+                    class="block text-sm font-bold text-gray-700 mb-2">
+                    Contraseña
+                </label>
+
+                <input type="password"
+                    id="login-password"
+                    autocomplete="current-password"
+                    maxlength="128"
+                    placeholder="Ingrese su contraseña"
+                    class="w-full border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-[#003366]">
+            </div>
+
+            <button id="btn_login_submit"
+                    type="button"
+                    class="w-full bg-[#003366] text-white py-4 rounded-xl font-bold hover:bg-blue-900 transition">
+                Iniciar sesión
+            </button>
+
+            <button id="btn_login_cancel"
+                    type="button"
+                    class="w-full mt-4 text-gray-400 text-sm hover:text-gray-600">
+                Cancelar
+            </button>
+
+        </div>
+    </div>
+
+
+
+    <footer class="footer-fixed">
+        <div class="container mx-auto px-6">
+            <div class="flex flex-col items-center justify-center gap-0.5 text-center">
+                <p class="text-xs font-bold">
+                    &copy; 2026 Superintendencia Nacional de Fiscalización Laboral - SUNAFIL
+                </p>
+                <p class="text-[11px]">
+                    Dirección de Inteligencia Inspectiva (DINI) - Subdirección de Análisis (SDAN)
+                </p>
+                <p class="text-[10px]">
+                    Aplicativo de uso exclusivo institucional.
+                </p>
+            </div>
+        </div>
+    </footer>
+
+    <div id="toast-container" class="fixed bottom-12 right-4 z-50 flex flex-col gap-3"></div>
+
+    <script src="../assets/b0fa45fc4add87a0/config.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/chart.umd.min.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/report-schema.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/file-parser.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/processing-engine.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/sheets-api.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/processing-client.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/export-file.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/tr-analysis.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/tr-filters.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/tr-export.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/jszip.min.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/script.js"></script>
+    <script src="../assets/b0fa45fc4add87a0/ruc.js"></script>
+</body>
+</html>
